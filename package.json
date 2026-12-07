@@ -43,7 +43,7 @@
     "@serwist/next": "^9.6.0",
     "@supabase/supabase-js": "^2.120.0",
     "@syncedstore/core": "^0.6.0",
-    "@upstash/redis": "^1.41.0",
+    "@upstash/redis": "^1.41.1",
     "driver.js": "^1.14.0",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^1.82.0",
