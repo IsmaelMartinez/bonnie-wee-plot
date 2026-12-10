@@ -24,7 +24,7 @@ vi.mock('@/lib/ai/gemini', () => ({
 
 vi.mock('@/lib/supabase/ai-usage', () => ({
   FREE_TIER_MONTHLY_QUOTA: 30,
-  getCurrentUsage: vi.fn(),
+  reserveFreeTierRequest: vi.fn(),
   incrementUsage: vi.fn(),
 }))
 
@@ -34,11 +34,11 @@ vi.mock('@/lib/server-rate-limiter', () => ({
 
 const { POST } = await import('@/app/api/season-narration/route')
 const { callGemini } = await import('@/lib/ai/gemini')
-const { getCurrentUsage, incrementUsage } = await import('@/lib/supabase/ai-usage')
+const { reserveFreeTierRequest, incrementUsage } = await import('@/lib/supabase/ai-usage')
 const { checkRateLimit } = await import('@/lib/server-rate-limiter')
 
 const callGeminiMock = vi.mocked(callGemini)
-const getCurrentUsageMock = vi.mocked(getCurrentUsage)
+const reserveMock = vi.mocked(reserveFreeTierRequest)
 const incrementUsageMock = vi.mocked(incrementUsage)
 const checkRateLimitMock = vi.mocked(checkRateLimit)
 
@@ -77,7 +77,8 @@ describe('Season narration API', () => {
     mockAuth.mockResolvedValue({ userId: 'user_test_123', getToken: mockGetToken })
     mockGetToken.mockResolvedValue('supabase-token')
     checkRateLimitMock.mockResolvedValue({ allowed: true, remaining: 9, resetInSeconds: 0 })
-    getCurrentUsageMock.mockResolvedValue({ yearMonth: '2026-07', requestCount: 3, remaining: 27 })
+    // Default: the atomic database path (sql/005 applied) with quota left.
+    reserveMock.mockResolvedValue({ allowed: true, legacy: false })
     callGeminiMock.mockResolvedValue({ text: 'A fine season on the plot.' })
     incrementUsageMock.mockResolvedValue(4)
   })
@@ -128,6 +129,44 @@ describe('Season narration API', () => {
     expect(callGeminiMock).not.toHaveBeenCalled()
   })
 
+  it('leaves the limiter fail-open unless AI_RATE_LIMIT_FAIL_CLOSED is set', async () => {
+    await POST(createRequest(REQUEST_BODY))
+
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      'user_test_123',
+      expect.objectContaining({ failClosed: false })
+    )
+  })
+
+  it('asks the limiter to fail closed when opted in, since this route always spends the server key', async () => {
+    vi.stubEnv('AI_RATE_LIMIT_FAIL_CLOSED', 'true')
+    await POST(createRequest(REQUEST_BODY))
+    vi.unstubAllEnvs()
+
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      'user_test_123',
+      expect.objectContaining({ failClosed: true })
+    )
+  })
+
+  it('answers 503 without calling Gemini when the limiter itself is unavailable', async () => {
+    checkRateLimitMock.mockResolvedValueOnce({
+      allowed: false,
+      remaining: 0,
+      resetInSeconds: 30,
+      unavailable: true,
+    })
+
+    const response = await POST(createRequest(REQUEST_BODY))
+    const data = await response.json()
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('Retry-After')).toBe('30')
+    expect(data.error).toMatch(/temporarily unavailable/i)
+    expect(reserveMock).not.toHaveBeenCalled()
+    expect(callGeminiMock).not.toHaveBeenCalled()
+  })
+
   it('enforces the short-window rate limit with 429 and Retry-After', async () => {
     checkRateLimitMock.mockResolvedValueOnce({ allowed: false, remaining: 0, resetInSeconds: 120 })
 
@@ -141,7 +180,10 @@ describe('Season narration API', () => {
   })
 
   it('returns the quota-exhausted 429 without calling Gemini or burning quota', async () => {
-    getCurrentUsageMock.mockResolvedValueOnce({ yearMonth: '2026-07', requestCount: 30, remaining: 0 })
+    reserveMock.mockResolvedValueOnce({
+      allowed: false,
+      usage: { yearMonth: '2026-07', requestCount: 31, remaining: 0 },
+    })
 
     const response = await POST(createRequest(REQUEST_BODY))
     const data = await response.json()
@@ -154,7 +196,7 @@ describe('Season narration API', () => {
   })
 
   it('fails safe with 500 when the quota check itself errors', async () => {
-    getCurrentUsageMock.mockRejectedValueOnce(new Error('supabase down'))
+    reserveMock.mockRejectedValueOnce(new Error('supabase down'))
 
     const response = await POST(createRequest(REQUEST_BODY))
     const data = await response.json()
@@ -164,7 +206,7 @@ describe('Season narration API', () => {
     expect(callGeminiMock).not.toHaveBeenCalled()
   })
 
-  it('narrates via Gemini with the stripped prompt contract, then increments usage', async () => {
+  it('narrates via Gemini with the stripped prompt contract, after reserving the request', async () => {
     const response = await POST(createRequest(REQUEST_BODY))
     const data = await response.json()
 
@@ -192,19 +234,60 @@ describe('Season narration API', () => {
     expect(call.userMessage).not.toContain('"plantId"')
     expect(call.userMessage).not.toContain('"ruleId"')
 
+    // The request was spent in the database before the model was called;
+    // the legacy post-call increment must not run on top of it.
+    expect(reserveMock).toHaveBeenCalledWith('supabase-token', 'user_test_123')
+    expect(reserveMock.mock.invocationCallOrder[0]).toBeLessThan(
+      callGeminiMock.mock.invocationCallOrder[0]
+    )
+    expect(incrementUsageMock).not.toHaveBeenCalled()
+  })
+
+  it('on a database without the atomic function, increments after a successful response', async () => {
+    reserveMock.mockResolvedValueOnce({ allowed: true, legacy: true })
+
+    const response = await POST(createRequest(REQUEST_BODY))
+
+    expect(response.status).toBe(200)
     expect(incrementUsageMock).toHaveBeenCalledWith('supabase-token', 'user_test_123')
   })
 
-  it('passes through a Gemini failure status without incrementing usage', async () => {
-    const err = new Error('Gemini overloaded') as Error & { status?: number }
+  it('still returns the narration when the legacy increment fails', async () => {
+    reserveMock.mockResolvedValueOnce({ allowed: true, legacy: true })
+    incrementUsageMock.mockRejectedValueOnce(new Error('policy dropped'))
+
+    const response = await POST(createRequest(REQUEST_BODY))
+    const data = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(data.text).toBe('A fine season on the plot.')
+  })
+
+  it('hides the provider error text and does not run the legacy increment', async () => {
+    const err = new Error('Quota exceeded for project 1234 on model gemini-x') as Error & { status?: number }
     err.status = 503
+    callGeminiMock.mockRejectedValueOnce(err)
+    reserveMock.mockResolvedValueOnce({ allowed: true, legacy: true })
+
+    const response = await POST(createRequest(REQUEST_BODY))
+    const data = await response.json()
+
+    expect(response.status).toBe(502)
+    expect(data.error).toBe('Failed to generate the narration.')
+    expect(JSON.stringify(data)).not.toContain('project 1234')
+    expect(incrementUsageMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps 429 for a provider rate limit so the client can back off', async () => {
+    const err = new Error('RESOURCE_EXHAUSTED') as Error & { status?: number }
+    err.status = 429
     callGeminiMock.mockRejectedValueOnce(err)
 
     const response = await POST(createRequest(REQUEST_BODY))
     const data = await response.json()
 
-    expect(response.status).toBe(503)
-    expect(data.error).toBe('Gemini overloaded')
-    expect(incrementUsageMock).not.toHaveBeenCalled()
+    expect(response.status).toBe(429)
+    expect(data.error).toMatch(/busy/i)
+    expect(data.quotaExceeded).toBeUndefined()
   })
 })

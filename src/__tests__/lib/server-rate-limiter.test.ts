@@ -114,6 +114,64 @@ describe('server-rate-limiter', () => {
       expect(mockIncr).not.toHaveBeenCalled()
     })
 
+    describe('failClosed', () => {
+      const strict = { ...config, failClosed: true }
+
+      it('denies the request when a configured Redis errors', async () => {
+        mockIncr.mockRejectedValue(new Error('max daily request limit exceeded'))
+
+        const result = await checkRateLimit('user_1', strict)
+
+        expect(result.allowed).toBe(false)
+        expect(result.unavailable).toBe(true)
+        expect(result.remaining).toBe(0)
+        expect(result.resetInSeconds).toBeGreaterThan(0)
+      })
+
+      it('also denies when a later Redis command in the same check errors', async () => {
+        mockIncr.mockResolvedValue(1)
+        mockExpire.mockRejectedValue(new Error('fetch failed'))
+
+        const result = await checkRateLimit('user_1', strict)
+
+        expect(result.allowed).toBe(false)
+        expect(result.unavailable).toBe(true)
+      })
+
+      it('still allows everything when Redis is not configured at all', async () => {
+        delete process.env.UPSTASH_REDIS_REST_URL
+        delete process.env.UPSTASH_REDIS_REST_TOKEN
+
+        const result = await checkRateLimit('user_1', strict)
+
+        expect(result.allowed).toBe(true)
+        expect(result.unavailable).toBeUndefined()
+        expect(mockIncr).not.toHaveBeenCalled()
+      })
+
+      it('behaves like the default while Redis is healthy', async () => {
+        mockIncr.mockResolvedValue(2)
+        mockTtl.mockResolvedValue(40)
+
+        const under = await checkRateLimit('user_1', strict)
+        expect(under).toEqual({ allowed: true, remaining: 1, resetInSeconds: 40 })
+
+        mockIncr.mockResolvedValue(4)
+        const over = await checkRateLimit('user_1', strict)
+        expect(over.allowed).toBe(false)
+        // A real limit hit is not an outage.
+        expect(over.unavailable).toBeUndefined()
+      })
+
+      it('is off by default: the same Redis error fails open', async () => {
+        mockIncr.mockRejectedValue(new Error('fetch failed'))
+
+        const result = await checkRateLimit('1.2.3.4', config)
+
+        expect(result.allowed).toBe(true)
+      })
+    })
+
     it('uses windowSeconds as fallback when TTL returns non-positive', async () => {
       mockIncr.mockResolvedValue(4)
       mockTtl.mockResolvedValue(-1) // key has no TTL

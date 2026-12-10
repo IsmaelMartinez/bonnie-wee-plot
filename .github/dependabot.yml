@@ -7,6 +7,12 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Europe/London"
+    # Hold every new release for a week before proposing it. Most hijacked
+    # npm and action releases are pulled within days; with auto-merge on, a
+    # same-week PR would otherwise land the bad version on main unreviewed.
+    # Security updates are not delayed by this setting.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
@@ -72,6 +78,12 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "Europe/London"
+    # Hold every new release for a week before proposing it. Most hijacked
+    # npm and action releases are pulled within days; with auto-merge on, a
+    # same-week PR would otherwise land the bad version on main unreviewed.
+    # Security updates are not delayed by this setting.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     labels:
       - "dependencies"

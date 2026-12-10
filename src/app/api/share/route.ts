@@ -11,6 +11,7 @@ import type { AllotmentData } from '@/types/unified-allotment'
 import { validateAllotmentData } from '@/services/allotment-storage'
 import { checkRateLimit, getClientIp } from '@/lib/server-rate-limiter'
 import { logger } from '@/lib/logger'
+import { MAX_SHARE_BODY_BYTES, shareRequestSchema } from '@/lib/validations/share'
 
 // Initialize Redis client (uses UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN env vars)
 const redis = new Redis({
@@ -66,23 +67,48 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const body = await request.json()
-    const { allotment, expirationMinutes: requestedExpiry } = body as {
-      allotment: AllotmentData
-      expirationMinutes?: unknown
+    // Size cap. Content-Length is checked first so an honest oversized
+    // request is refused without reading it; the measured length is what
+    // actually enforces the limit (the header can be absent or wrong).
+    const tooLarge = () =>
+      NextResponse.json(
+        { error: `Allotment data is too large to share (limit ${MAX_SHARE_BODY_BYTES / 1024} KB)` },
+        { status: 413 }
+      )
+    const declaredLength = Number(request.headers.get('content-length'))
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_SHARE_BODY_BYTES) {
+      return tooLarge()
+    }
+    const rawBody = await request.text()
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_SHARE_BODY_BYTES) {
+      return tooLarge()
     }
 
-    // Reject non-numeric expiry values rather than coercing (NaN would
-    // otherwise flow into the Redis EX option)
-    if (
-      requestedExpiry !== undefined &&
-      (typeof requestedExpiry !== 'number' || !Number.isFinite(requestedExpiry))
-    ) {
+    let body: unknown
+    try {
+      body = JSON.parse(rawBody)
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
+    }
+
+    const parsed = shareRequestSchema.safeParse(body)
+    if (!parsed.success) {
+      // Keep the historical message for the one case existing clients send.
+      const expiryIssue = parsed.error.issues.some((i) => i.path[0] === 'expirationMinutes')
       return NextResponse.json(
-        { error: 'expirationMinutes must be a number' },
+        {
+          error: expiryIssue ? 'expirationMinutes must be a number' : 'Invalid allotment data',
+          details: parsed.error.issues
+            .slice(0, 10)
+            .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`),
+        },
         { status: 400 }
       )
     }
+    // Nested records pass through untouched (the schema is loose below the
+    // top level), so what is stored is what the client sent.
+    const allotment = parsed.data.allotment as unknown as AllotmentData
+    const requestedExpiry = parsed.data.expirationMinutes
 
     // Calculate expiry time in seconds (validated and capped)
     const expirationMinutes = Math.min(
