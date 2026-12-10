@@ -128,8 +128,10 @@ describe('AI Advisor API - free tier', () => {
   })
 
   describe('rate limiter outage', () => {
-    it('asks the limiter to fail closed when the request spends a server key', async () => {
+    it('asks the limiter to fail closed when opted in and the request spends a server key', async () => {
+      vi.stubEnv('AI_RATE_LIMIT_FAIL_CLOSED', 'true')
       await POST(createRequest())
+      vi.unstubAllEnvs()
 
       expect(checkRateLimitMock).toHaveBeenCalledWith(
         'user_test_123',

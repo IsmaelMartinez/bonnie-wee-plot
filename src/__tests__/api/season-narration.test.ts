@@ -129,8 +129,19 @@ describe('Season narration API', () => {
     expect(callGeminiMock).not.toHaveBeenCalled()
   })
 
-  it('asks the limiter to fail closed, since this route always spends the server key', async () => {
+  it('leaves the limiter fail-open unless AI_RATE_LIMIT_FAIL_CLOSED is set', async () => {
     await POST(createRequest(REQUEST_BODY))
+
+    expect(checkRateLimitMock).toHaveBeenCalledWith(
+      'user_test_123',
+      expect.objectContaining({ failClosed: false })
+    )
+  })
+
+  it('asks the limiter to fail closed when opted in, since this route always spends the server key', async () => {
+    vi.stubEnv('AI_RATE_LIMIT_FAIL_CLOSED', 'true')
+    await POST(createRequest(REQUEST_BODY))
+    vi.unstubAllEnvs()
 
     expect(checkRateLimitMock).toHaveBeenCalledWith(
       'user_test_123',

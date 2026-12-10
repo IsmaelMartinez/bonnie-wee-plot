@@ -227,7 +227,10 @@ export async function POST(request: NextRequest) {
       maxRequests: 20,
       windowSeconds: 300,
       prefix: 'ai-advisor',
-      failClosed: spendsServerKey,
+      // Opt-in: with AI_RATE_LIMIT_FAIL_CLOSED=true a Redis outage answers
+      // 503 instead of letting requests through unlimited. Off by default so
+      // a broken Redis does not take the feature down with it.
+      failClosed: spendsServerKey && process.env.AI_RATE_LIMIT_FAIL_CLOSED === 'true',
     })
     if (!rateLimit.allowed) {
       if (rateLimit.unavailable) {
