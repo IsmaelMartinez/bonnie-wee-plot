@@ -17,8 +17,17 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable auto-merge on non-major updates
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+      # Only patch and minor bumps of development dependencies merge without
+      # a human look. They run in CI and on developer machines but are not in
+      # the server bundle. Runtime dependencies (which run next to the server
+      # keys on Vercel), GitHub Actions (which run with repository tokens) and
+      # every major bump wait for review. An allow-list, so an update type the
+      # metadata action cannot classify (empty string) does not qualify.
+      - name: Enable auto-merge on dev-dependency patch and minor updates
+        if: >-
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          steps.metadata.outputs.dependency-type == 'direct:development' &&
+          contains(fromJSON('["version-update:semver-patch","version-update:semver-minor"]'), steps.metadata.outputs.update-type)
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

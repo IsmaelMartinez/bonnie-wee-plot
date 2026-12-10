@@ -11,27 +11,41 @@ interface RateLimitConfig {
   maxRequests: number
   windowSeconds: number
   prefix: string
+  /**
+   * Deny the request when Redis is configured but errors, instead of letting
+   * it through. For routes that spend a server-side API key, where an
+   * unavailable limiter must not mean "unlimited". Has no effect when Redis
+   * is not configured at all: that is a deployment choice, not an outage,
+   * and stays best-effort.
+   */
+  failClosed?: boolean
 }
 
 interface RateLimitResult {
   allowed: boolean
   remaining: number
   resetInSeconds: number
+  /** Set when the request was denied because the limiter itself failed. */
+  unavailable?: boolean
 }
+
+/** Retry-After hint handed out when a fail-closed check cannot reach Redis. */
+const UNAVAILABLE_RETRY_SECONDS = 30
 
 /**
  * Check and record a request against the rate limit.
  * Returns whether the request is allowed and remaining quota.
  *
- * Falls back to allowing requests if Redis is unavailable,
+ * By default falls back to allowing requests if Redis is unavailable,
  * so rate limiting is best-effort and never blocks legitimate users
- * due to infrastructure issues.
+ * due to infrastructure issues. Pass `failClosed` to deny instead when a
+ * configured Redis errors (see RateLimitConfig).
  */
 export async function checkRateLimit(
   ip: string,
   config: RateLimitConfig
 ): Promise<RateLimitResult> {
-  const { maxRequests, windowSeconds, prefix } = config
+  const { maxRequests, windowSeconds, prefix, failClosed = false } = config
 
   // 'unknown' means the platform didn't supply a client IP (local dev,
   // header-stripping proxies). All such requests would share a single
@@ -76,6 +90,14 @@ export async function checkRateLimit(
       resetInSeconds: ttl > 0 ? ttl : windowSeconds,
     }
   } catch {
+    if (failClosed) {
+      return {
+        allowed: false,
+        remaining: 0,
+        resetInSeconds: UNAVAILABLE_RETRY_SECONDS,
+        unavailable: true,
+      }
+    }
     // If Redis fails, allow the request (fail open)
     return { allowed: true, remaining: maxRequests, resetInSeconds: 0 }
   }

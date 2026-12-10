@@ -30,6 +30,11 @@ CREATE POLICY "Users can read own ai_usage"
   ON ai_usage FOR SELECT
   USING (user_id = auth.jwt() ->> 'sub');
 
+-- SUPERSEDED by sql/005-ai-usage-atomic-increment.sql, which drops the two
+-- policies below: they let a signed-in user rewrite their own counter from
+-- the browser. Kept here so this file still matches what older deployments
+-- ran; a fresh project should run 005 straight after this file.
+--
 -- Allow the route to upsert via the user's authenticated client. The route
 -- runs server-side with the user's Clerk JWT, so the auth.jwt() check
 -- prevents one user from incrementing another user's counter.

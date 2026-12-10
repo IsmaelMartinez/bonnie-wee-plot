@@ -8,6 +8,7 @@ import { MapPin, Leaf, Database, HelpCircle, ChevronDown } from 'lucide-react'
 import { useOptionalAuth } from '@/hooks/useOptionalAuth'
 import LocationStatus from '@/components/ai-advisor/LocationStatus'
 import DataTab from '@/components/settings/DataTab'
+import { clearLocalAllotmentData } from '@/lib/account-deletion'
 import AiQuotaSection from '@/components/settings/AiQuotaSection'
 import PageTour from '@/components/onboarding/PageTour'
 import TourManager from '@/components/onboarding/TourManager'
@@ -37,7 +38,7 @@ export default function SettingsPage() {
   const handleDeleteAccount = useCallback(async () => {
     const response = await fetch('/api/account', { method: 'DELETE' })
     if (!response.ok) throw new Error('Deletion failed')
-    localStorage.removeItem('allotment-unified-data')
+    await clearLocalAllotmentData()
     await signOut()
   }, [signOut])
 

@@ -8,8 +8,9 @@ import {
 import { callGemini } from '@/lib/ai/gemini'
 import {
   FREE_TIER_MONTHLY_QUOTA,
-  getCurrentUsage,
   incrementUsage,
+  reserveFreeTierRequest,
+  type FreeTierReservation,
 } from '@/lib/supabase/ai-usage'
 import { checkRateLimit } from '@/lib/server-rate-limiter'
 import { logger } from '@/lib/logger'
@@ -49,13 +50,26 @@ export async function POST(request: NextRequest) {
     }
 
     // Short-window per-user rate limit on top of the monthly quota, bounding
-    // burst abuse. Fails open if Redis is down.
+    // burst abuse. This route always spends the server-side Gemini key, so a
+    // Redis outage denies the request instead of lifting the limit (no-op
+    // when Redis is not configured at all).
     const rateLimit = await checkRateLimit(userId, {
       maxRequests: 10,
       windowSeconds: 300,
       prefix: 'season-narration',
+      failClosed: true,
     })
     if (!rateLimit.allowed) {
+      if (rateLimit.unavailable) {
+        logger.error('Narration rate limiter unavailable; denying request')
+        return NextResponse.json(
+          { error: 'Built-in narration is temporarily unavailable. Please try again shortly.' },
+          {
+            status: 503,
+            headers: { 'Retry-After': String(rateLimit.resetInSeconds) },
+          }
+        )
+      }
       return NextResponse.json(
         { error: 'Too many requests. Please wait a few minutes and try again.' },
         {
@@ -90,23 +104,26 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Spend the request up front (atomic in the database); see
+    // reserveFreeTierRequest for the pre-sql/005 fallback.
+    let reservation: FreeTierReservation
     try {
-      const usage = await getCurrentUsage(supabaseToken, userId)
-      if (usage.remaining <= 0) {
-        return NextResponse.json(
-          {
-            error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free AI requests for this month (the narration quota is shared with Aitor).`,
-            quotaExceeded: true,
-            usage,
-          },
-          { status: 429 }
-        )
-      }
+      reservation = await reserveFreeTierRequest(supabaseToken, userId)
     } catch (err) {
       logger.error('Narration quota check failed', { error: String(err) })
       return NextResponse.json(
         { error: 'Could not check your free-tier quota. Try again in a moment.' },
         { status: 500 }
+      )
+    }
+    if (!reservation.allowed) {
+      return NextResponse.json(
+        {
+          error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free AI requests for this month (the narration quota is shared with Aitor).`,
+          quotaExceeded: true,
+          usage: reservation.usage,
+        },
+        { status: 429 }
       )
     }
 
@@ -116,26 +133,39 @@ export async function POST(request: NextRequest) {
       allotmentName,
     })
 
+    let result: Awaited<ReturnType<typeof callGemini>>
     try {
-      const result = await callGemini({
+      result = await callGemini({
         apiKey: process.env.GEMINI_API_KEY,
         systemPrompt: systemMessage.content,
         history: [],
         userMessage: userMessage.content,
         temperature: NARRATION_TEMPERATURE,
       })
-      // Increment after a successful response so failed requests don't burn
-      // the user's quota (same race tolerance as the Aitor route).
-      await incrementUsage(supabaseToken, userId)
-      return NextResponse.json({ text: result.text, usage: result.usage })
     } catch (err) {
-      logger.error('Narration Gemini call failed', { error: String(err) })
-      const status = (err as { status?: number }).status ?? 500
+      // Provider detail stays in the server log; the client gets fixed text.
+      const status = (err as { status?: number }).status
+      logger.error('Narration Gemini call failed', { error: String(err), status })
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : 'Failed to generate the narration.' },
-        { status }
+        {
+          error:
+            status === 429
+              ? 'The built-in narration is busy right now. Please try again in a minute.'
+              : 'Failed to generate the narration.',
+        },
+        { status: status === 429 ? 429 : 502 }
       )
     }
+
+    if (reservation.legacy) {
+      // Pre-sql/005 database: count after a successful response, as before.
+      try {
+        await incrementUsage(supabaseToken, userId)
+      } catch (err) {
+        logger.error('Narration quota increment failed', { error: String(err) })
+      }
+    }
+    return NextResponse.json({ text: result.text, usage: result.usage })
   } catch (error) {
     logger.error('Season narration API error', { error: String(error) })
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

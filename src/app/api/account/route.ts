@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
-import { fetchRemote, deleteRemote } from '@/lib/supabase/sync'
+import { fetchRemote, deleteRemote, deleteRemoteHistory } from '@/lib/supabase/sync'
 
 /**
  * GET /api/account — Export user data (GDPR)
@@ -37,6 +37,17 @@ export async function GET() {
 
 /**
  * DELETE /api/account — Delete user data (GDPR)
+ *
+ * Removes the live allotment row and every archived snapshot of it. Both
+ * deletes are idempotent, so a failure part-way answers 500 and the user can
+ * simply retry.
+ *
+ * Not removed here:
+ * - the `ai_usage` counter: it holds no allotment data, and letting a user
+ *   delete it would reset their free-tier AI quota on demand;
+ * - the Clerk user itself: needs a server-side Clerk secret and a product
+ *   decision (the UI signs the user out; the account can be deleted from the
+ *   Clerk dashboard or profile page).
  */
 export async function DELETE() {
   const { userId, getToken } = await auth()
@@ -51,6 +62,7 @@ export async function DELETE() {
     }
 
     await deleteRemote(token, userId)
+    await deleteRemoteHistory(token, userId)
     return NextResponse.json({ success: true })
   } catch (err) {
     console.error('[/api/account] Deletion failed:', err)

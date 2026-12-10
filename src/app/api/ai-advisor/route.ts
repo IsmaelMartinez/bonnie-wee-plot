@@ -8,7 +8,12 @@ import {
   requiresConfirmation,
 } from '@/lib/ai-tools-schema'
 import { callGemini } from '@/lib/ai/gemini'
-import { FREE_TIER_MONTHLY_QUOTA, getCurrentUsage, incrementUsage } from '@/lib/supabase/ai-usage'
+import {
+  FREE_TIER_MONTHLY_QUOTA,
+  incrementUsage,
+  reserveFreeTierRequest,
+  type FreeTierReservation,
+} from '@/lib/supabase/ai-usage'
 import { checkRateLimit } from '@/lib/server-rate-limiter'
 
 // Feature flag for AI tools (function calling)
@@ -185,6 +190,14 @@ function buildApiConfig(apiKey: string) {
   return { apiUrl, headers }
 }
 
+/** Fixed client-facing text for a failed Gemini call; detail stays in logs. */
+function geminiClientError(status: number | undefined): string {
+  if (status === 429) {
+    return 'Aitor is busy right now. Please try again in a minute, or add your own OpenAI key in Settings.'
+  }
+  return 'Failed to get response from Aitor. Please try again.'
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Aitor is gated on a signed-in Clerk session. The chat UI is hidden for
@@ -203,13 +216,30 @@ export async function POST(request: NextRequest) {
 
     // Short-window per-user rate limit on top of the monthly Gemini quota.
     // Protects the server-side OpenAI key path (which has no quota) and
-    // bounds burst abuse on all providers. Fails open if Redis is down.
+    // bounds burst abuse on all providers.
+    //
+    // When the request will spend a server-side key (no BYO token header) a
+    // Redis outage denies the request rather than lifting the limit: this
+    // limiter is the only burst bound on those keys. BYO requests bill the
+    // user's own account, so they stay best-effort and keep working.
+    const spendsServerKey = !request.headers.get('x-openai-token')
     const rateLimit = await checkRateLimit(userId, {
       maxRequests: 20,
       windowSeconds: 300,
       prefix: 'ai-advisor',
+      failClosed: spendsServerKey,
     })
     if (!rateLimit.allowed) {
+      if (rateLimit.unavailable) {
+        logger.error('AI advisor rate limiter unavailable; denying server-key request')
+        return NextResponse.json(
+          { error: 'Aitor is temporarily unavailable. Please try again shortly, or add your own OpenAI key in Settings.' },
+          {
+            status: 503,
+            headers: { 'Retry-After': String(rateLimit.resetInSeconds) },
+          }
+        )
+      }
       return NextResponse.json(
         { error: 'Too many requests. Please wait a few minutes and try again.' },
         {
@@ -304,18 +334,11 @@ Important rules:
         )
       }
 
+      // Spend the request up front (atomic in the database) so parallel
+      // requests cannot all pass at the limit. See reserveFreeTierRequest.
+      let reservation: FreeTierReservation
       try {
-        const usage = await getCurrentUsage(supabaseToken, userId)
-        if (usage.remaining <= 0) {
-          return NextResponse.json(
-            {
-              error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free Aitor requests for this month. Add your own OpenAI key in Settings for unlimited use, or check back next month.`,
-              quotaExceeded: true,
-              usage,
-            },
-            { status: 429 }
-          )
-        }
+        reservation = await reserveFreeTierRequest(supabaseToken, userId)
       } catch (err) {
         logger.error('AI quota check failed', { error: String(err) })
         return NextResponse.json(
@@ -323,33 +346,52 @@ Important rules:
           { status: 500 }
         )
       }
+      if (!reservation.allowed) {
+        return NextResponse.json(
+          {
+            error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free Aitor requests for this month. Add your own OpenAI key in Settings for unlimited use, or check back next month.`,
+            quotaExceeded: true,
+            usage: reservation.usage,
+          },
+          { status: 429 }
+        )
+      }
 
+      let result: Awaited<ReturnType<typeof callGemini>>
       try {
-        const result = await callGemini({
+        result = await callGemini({
           apiKey: process.env.GEMINI_API_KEY!,
           systemPrompt,
           history: messages.map((m: IncomingMessage) => ({ role: m.role, content: m.content })),
           userMessage: userInputMessage,
           image: image && image.data ? { type: image.type, data: image.data } : undefined,
         })
-        // Increment after a successful response so failed requests don't
-        // burn the user's quota. Race window with the pre-call check is
-        // small and the consequence (one extra request) is acceptable.
-        await incrementUsage(supabaseToken, userId)
-        return NextResponse.json({
-          type: 'text',
-          response: result.text,
-          provider: 'gemini',
-          usage: result.usage,
-        })
       } catch (err) {
-        logger.error('Gemini call failed', { error: String(err) })
-        const status = (err as { status?: number }).status ?? 500
+        // The provider's own message can name the model, project or quota
+        // bucket: keep it in the server log and give the client a fixed one.
+        const status = (err as { status?: number }).status
+        logger.error('Gemini call failed', { error: String(err), status })
         return NextResponse.json(
-          { error: err instanceof Error ? err.message : 'Failed to get response from Aitor (Gemini)' },
-          { status }
+          { error: geminiClientError(status) },
+          { status: status === 429 ? 429 : 502 }
         )
       }
+
+      if (reservation.legacy) {
+        // Pre-sql/005 database: count after a successful response, as before.
+        // A failure here must not cost the user an answer they already have.
+        try {
+          await incrementUsage(supabaseToken, userId)
+        } catch (err) {
+          logger.error('AI quota increment failed', { error: String(err) })
+        }
+      }
+      return NextResponse.json({
+        type: 'text',
+        response: result.text,
+        provider: 'gemini',
+        usage: result.usage,
+      })
     }
 
     // OpenAI path (BYO or server-side).

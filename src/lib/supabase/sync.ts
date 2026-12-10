@@ -61,6 +61,37 @@ export async function deleteRemote(
   if (error) throw new Error(error.message)
 }
 
+/**
+ * Postgres "undefined_table" and PostgREST "table not in schema cache":
+ * the history table is an optional add-on (sql/002) and may not be deployed.
+ */
+const MISSING_TABLE_CODES = new Set(['42P01', 'PGRST205'])
+
+/**
+ * Delete every archived snapshot of the user's allotment (GDPR deletion).
+ *
+ * Each snapshot in `allotment_history` is a full copy of the allotment,
+ * coordinates and notes included, and nothing cascades from `allotments`, so
+ * deleting the live row alone leaves all of them behind. Relies on the
+ * "Users can delete own history" policy from sql/002. A project without the
+ * history table has nothing to delete and is treated as success.
+ */
+export async function deleteRemoteHistory(
+  token: string,
+  userId: string
+): Promise<void> {
+  const client = createAuthClient(token)
+  const { error } = await client
+    .from('allotment_history')
+    .delete()
+    .eq('user_id', userId)
+
+  if (error) {
+    if (error.code && MISSING_TABLE_CODES.has(error.code)) return
+    throw new Error(error.message)
+  }
+}
+
 export interface HistoryEntry {
   id: number
   archivedAt: string

@@ -9,6 +9,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 vi.mock('@/lib/supabase/sync', () => ({
   fetchRemote: vi.fn(),
   deleteRemote: vi.fn(),
+  deleteRemoteHistory: vi.fn(),
 }))
 
 // Mock Supabase client
@@ -75,8 +76,9 @@ describe('DELETE /api/account', () => {
       getToken: vi.fn().mockResolvedValue('test-token'),
     } as AuthReturn)
 
-    const { deleteRemote } = await import('@/lib/supabase/sync')
+    const { deleteRemote, deleteRemoteHistory } = await import('@/lib/supabase/sync')
     vi.mocked(deleteRemote).mockResolvedValue(undefined)
+    vi.mocked(deleteRemoteHistory).mockResolvedValue(undefined)
 
     const { DELETE } = await import('@/app/api/account/route')
     const response = await DELETE()
@@ -84,5 +86,26 @@ describe('DELETE /api/account', () => {
     const body = await response.json()
     expect(body.success).toBe(true)
     expect(deleteRemote).toHaveBeenCalledWith('test-token', 'user-123')
+    // Archived snapshots are full copies of the allotment: they go too.
+    expect(deleteRemoteHistory).toHaveBeenCalledWith('test-token', 'user-123')
+  })
+
+  it('answers 500 when the history snapshots could not be deleted', async () => {
+    vi.resetModules()
+    const { auth } = await import('@clerk/nextjs/server')
+    vi.mocked(auth).mockResolvedValue({
+      userId: 'user-123',
+      getToken: vi.fn().mockResolvedValue('test-token'),
+    } as AuthReturn)
+
+    const { deleteRemote, deleteRemoteHistory } = await import('@/lib/supabase/sync')
+    vi.mocked(deleteRemote).mockResolvedValue(undefined)
+    vi.mocked(deleteRemoteHistory).mockRejectedValue(new Error('permission denied'))
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const { DELETE } = await import('@/app/api/account/route')
+    const response = await DELETE()
+    expect(response.status).toBe(500)
+    errorSpy.mockRestore()
   })
 })

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   fetchRemote,
   deleteRemote,
+  deleteRemoteHistory,
   fetchHistoryList,
   fetchHistorySnapshot,
 } from '@/lib/supabase/sync'
@@ -80,6 +81,33 @@ describe('deleteRemote', () => {
     expect(mockFrom).toHaveBeenCalledWith('allotments')
     expect(mockDelete).toHaveBeenCalled()
     expect(mockEq).toHaveBeenCalledWith('user_id', 'user-123')
+  })
+})
+
+describe('deleteRemoteHistory', () => {
+  // `Once`: the shared mockFrom re-arms mockEq's default return on every
+  // call, which would silently replace a plain mockResolvedValue.
+  beforeEach(() => vi.clearAllMocks())
+
+  it('deletes every archived snapshot for the given user_id', async () => {
+    mockEq.mockResolvedValueOnce({ error: null })
+    await deleteRemoteHistory('token', 'user-123')
+    expect(mockFrom).toHaveBeenCalledWith('allotment_history')
+    expect(mockDelete).toHaveBeenCalled()
+    expect(mockEq).toHaveBeenCalledWith('user_id', 'user-123')
+  })
+
+  it.each(['42P01', 'PGRST205'])(
+    'treats a project without the history table (%s) as nothing to delete',
+    async (code) => {
+      mockEq.mockResolvedValueOnce({ error: { code, message: 'relation does not exist' } })
+      await expect(deleteRemoteHistory('token', 'user-123')).resolves.toBeUndefined()
+    }
+  )
+
+  it('throws on any other failure so the deletion is reported as incomplete', async () => {
+    mockEq.mockResolvedValueOnce({ error: { code: '42501', message: 'permission denied' } })
+    await expect(deleteRemoteHistory('token', 'user-123')).rejects.toThrow('permission denied')
   })
 })
 

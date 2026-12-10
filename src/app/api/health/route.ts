@@ -1,51 +1,6 @@
 import { NextResponse } from 'next/server'
 import packageJson from '../../../../package.json'
-
-type DependencyStatus = 'ok' | 'unavailable'
-
-const PING_TIMEOUT_MS = 3000
-
-/**
- * Ping Upstash Redis to keep the free tier alive (evicts after 30 days of
- * inactivity). Non-critical: failure is reported, never thrown.
- */
-async function pingRedis(): Promise<DependencyStatus> {
-  const url = process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN
-  if (!url || !token) return 'unavailable'
-  try {
-    const res = await fetch(`${url}/ping`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
-    })
-    return res.ok ? 'ok' : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
-}
-
-/**
- * Run a trivial PostgREST query against Supabase to keep the free-tier
- * project from being paused (paused after ~7 days of inactivity, at which
- * point its hostname stops resolving and cloud sync + the Aitor free-tier
- * quota check both fail). Uses the anon key, so RLS returns no rows — the
- * query still reaches Postgres, which is what counts as activity.
- * Non-critical: failure is reported, never thrown.
- */
-async function pingSupabase(): Promise<DependencyStatus> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !anonKey) return 'unavailable'
-  try {
-    const res = await fetch(`${url}/rest/v1/allotments?select=user_id&limit=1`, {
-      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
-      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
-    })
-    return res.ok ? 'ok' : 'unavailable'
-  } catch {
-    return 'unavailable'
-  }
-}
+import { checkDependencies } from '@/lib/health-check'
 
 /**
  * Health check endpoint for uptime monitoring (e.g., UptimeRobot)
@@ -59,10 +14,11 @@ async function pingSupabase(): Promise<DependencyStatus> {
  *
  * Dependency pings are informational: the app itself is healthy even when a
  * free-tier backend is down, so they never flip the status to unhealthy.
+ * They are cached briefly (see checkDependencies); `timestamp` is always now.
  */
 export async function GET() {
   try {
-    const [redisStatus, supabaseStatus] = await Promise.all([pingRedis(), pingSupabase()])
+    const { redis: redisStatus, supabase: supabaseStatus } = await checkDependencies()
 
     const response = {
       status: 'healthy',
