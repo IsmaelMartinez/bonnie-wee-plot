@@ -45,7 +45,7 @@
     "@syncedstore/core": "^0.6.0",
     "@upstash/redis": "^1.41.1",
     "driver.js": "^1.14.0",
-    "html5-qrcode": "^2.3.8",
+    "html5-qrcode": "^2.3.9",
     "lucide-react": "^1.82.0",
     "next": "^16.5.0",
     "qrcode.react": "^4.2.0",
