@@ -78,7 +78,7 @@
     "fake-indexeddb": "^6.2.8",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "postcss": "^8.5.18",
     "serwist": "^9.5.7",
     "tailwindcss": "^4.3.5",
