@@ -84,9 +84,9 @@ Query functions in `src/lib/variety-queries.ts`:
 
 `src/services/allotment-storage.ts` is a barrel re-exporting the read helpers hooks and components use, from focused modules:
 - `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore writes that key (file import instead clears the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
-- `storage-validation.ts` — schema validation and data repair (used on load)
-- `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16; `migrateSchemaForImport` for imports) and the fresh-install default data
-- `season-operations.ts` — season lookups and `ensureCurrentYearSeason` (year rollover)
+- `storage-validation.ts` — schema validation and data repair (used on load; not re-exported by the barrel)
+- `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16; `migrateSchemaForImport` for imports; writes a `-backup-v<N>` copy before migrating) and the fresh-install default data
+- `season-operations.ts` — season lookups and `ensureCurrentYearSeason` (year rollover; imported directly, not through the barrel)
 - `planting-operations.ts` — area season, planting, note and garden event lookups
 - `area-queries.ts` — area lookups, filtering by kind, `isBedLikeKind`, rotation history
 - `area-mutations.ts` — care-log and harvest queries, `wasAreaActiveInYear`
@@ -96,7 +96,7 @@ Query functions in `src/lib/variety-queries.ts`:
 - `generic-storage.ts` — JSON get/set for other localStorage keys (not re-exported by the barrel)
 - `photo-store.ts` — care-log photo blobs in a separate plain IndexedDB database (not in the Yjs doc; not re-exported by the barrel)
 
-Apart from `storage-core`'s legacy-blob writes these modules are read-only: every live write goes through `mutate(fn)` on the Yjs store in the domain hooks, and `flushSave()` awaits IndexedDB persistence.
+None of these modules writes allotment data to the live store (`storage-core` only writes the legacy hand-off blob): every live write goes through `mutate(fn)` on the Yjs store in the domain hooks, and `flushSave()` awaits IndexedDB persistence.
 
 ### Date Calculator
 
