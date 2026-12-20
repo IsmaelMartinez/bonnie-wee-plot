@@ -45,7 +45,7 @@ npx playwright test tests/homepage.spec.ts
 
 ### Data Model
 
-The app uses a unified data model held in a Yjs document persisted to IndexedDB (`bwp-allotment-yjs`, see the Yjs Storage Engine section); the legacy localStorage key `allotment-unified-data` is only the first-run seed and the hand-off for flows that write JSON there and then re-hydrate the doc (backup restore, Clear Local Data, cloud-history restore and AI tool execution call `reload()`; file import and receive clear the Yjs IndexedDB and then reload or redirect so the next mount re-seeds). The core types are defined in `src/types/unified-allotment.ts`:
+The app uses a unified data model held in a Yjs document persisted to IndexedDB (`bwp-allotment-yjs`, see the Yjs Storage Engine section); the legacy localStorage key `allotment-unified-data` is only the first-run seed and the hand-off for flows that write JSON there and then re-hydrate the doc (backup restore, Clear Local Data, cloud-history restore and AI tool execution call `reload()`; file import clears the Yjs IndexedDB and then reloads so the next mount re-seeds). The core types are defined in `src/types/unified-allotment.ts`:
 
 `AllotmentData` is the root structure containing:
 - `meta` - allotment name, location, timestamps
@@ -83,7 +83,7 @@ Query functions in `src/lib/variety-queries.ts`:
 ### Storage Service
 
 `src/services/allotment-storage.ts` is a barrel file re-exporting from focused modules:
-- `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore or AI tool execution writes that key (file import and receive instead clear the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
+- `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore or AI tool execution writes that key (file import instead clears the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
 - `storage-validation.ts` — schema validation and data repair
 - `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16), backup/restore, legacy migration
 - `season-operations.ts` — season CRUD and year management
@@ -146,14 +146,7 @@ Authoring spec: `src/lib/preservation/data/README.md`. All categories are fully 
 
 ### Data Sharing
 
-The share/receive flow (temporary Upstash Redis upload, 6-character code, QR) is effectively dormant. The sender UI, `src/components/share/ShareDialog.tsx`, has not been mounted anywhere since #255, so no user can create a share code. What remains reachable only by direct URL:
-
-- `src/app/api/share/route.ts` - POST: Upload data, returns 6-char code
-- `src/app/api/share/[code]/route.ts` - GET: Retrieve data by code
-- `src/app/receive/page.tsx` - Code entry and QR scanner (`html5-qrcode`)
-- `src/app/receive/[code]/page.tsx` - Preview and import confirmation (writes the legacy localStorage key)
-
-Cross-device sync is now the Supabase cloud sync below. **Environment:** the share routes need `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. See `docs/adrs/024-p2p-sync-architecture.md` for decision history.
+The share/receive flow (temporary Upstash Redis upload, 6-character code, QR) was removed: its sender UI had been unmounted since #255, and cross-device sync is now the Supabase cloud sync below. See `docs/adrs/024-p2p-sync-architecture.md` for decision history.
 
 **Settings Page:** `/settings` has up to three tabs. "AI & Location" (Aitor on/off toggle, free-quota display, optional BYO OpenAI key, geolocation) is rendered only when signed in and is the landing tab then. Data (export/import, cloud history when signed in, Danger Zone with "Clear Local Data", plus account deletion when signed in) and Help (guided tours) are always shown.
 
@@ -224,7 +217,6 @@ Aitor is opt-in per user. `AitorAuthGate` (`src/components/ai-advisor/AitorAuthG
 - `src/components/onboarding/` - wizard and guided tours
 - `src/components/auth/`, `plants/`, `seeds/`, `season-review/` - feature-specific pieces
 - `src/components/testing/` - `E2ETestBridge` for Playwright
-- `src/components/share/` - unmounted `ShareDialog` (see Data Sharing)
 - `src/components/ui/` - shared UI components (Dialog, Tabs, Toast, OfflineIndicator, StorageWarningBanner)
 
 ### Path Aliases
