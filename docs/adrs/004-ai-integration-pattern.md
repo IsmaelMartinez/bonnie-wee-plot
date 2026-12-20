@@ -112,10 +112,7 @@ const enhancedQuery = `[CONTEXT: User is located in ${location},
 
 ### Rate Limiting Strategy
 
-Currently relies on OpenAI's rate limits. Future consideration:
-- Implement server-side rate limiting per IP
-- Add queue for high-traffic periods
-- Cache common responses
+Originally relied on OpenAI's rate limits. Since then the route requires Clerk sign-in, applies a short-window per-user limit in Upstash Redis (`src/lib/server-rate-limiter.ts`, fail-closed on the AI routes), and the server-side Gemini free tier has a per-user monthly quota (`src/lib/supabase/ai-usage.ts`). The old client-side limiter and the browser-direct path were deleted in 2026-12; every AI request goes through this proxy.
 
 
 

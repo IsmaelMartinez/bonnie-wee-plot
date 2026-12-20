@@ -149,8 +149,8 @@ export function useAllotmentPlantings({
     if (!data || plantings.length === 0) return
 
     // Cross-collection: same shape as addPlanting but bulk. Generate
-    // all IDs up front so the parity test stays deterministic under a
-    // mocked `generateId`.
+    // all IDs up front so tests stay deterministic under a mocked
+    // `generateId`.
     const plantingIds = plantings.map(() => generateId('planting'))
     mutate(store => {
       const season = store.seasons.find(s => s.year === selectedYear)
@@ -310,9 +310,8 @@ export function useAllotmentPlantings({
       const previousYear = year - 1
       const previousSeason = store.seasons.find(s => s.year === previousYear)
 
-      // Mirror the legacy area-season creation: one AreaSeason per
-      // non-archived area, rotating the rotation group for
-      // rotation-beds and copying grid positions where available.
+      // One AreaSeason per non-archived area, rotating the rotation
+      // group for rotation-beds and copying grid positions where available.
       const areaSeasons: AreaSeason[] = []
       for (const area of store.areas) {
         if (area.isArchived) continue

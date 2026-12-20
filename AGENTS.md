@@ -78,7 +78,7 @@ Query functions in `src/lib/variety-queries.ts`:
 - CRUD operations for plantings and maintenance tasks (all writes go through `mutate(fn)` against the SyncedStore proxy)
 - Year/bed selection
 - No live cross-tab sync: `y-indexeddb` (9.x) has no BroadcastChannel, so another open tab only sees local edits after it reloads (or via cloud sync when signed in). `isSyncedFromOtherTab` actually fires for any non-local update, i.e. cloud merges
-- Cloud sync + conflict status via `useCloudSync`
+- Cloud sync status via `useCloudSync`
 
 ### Storage Service
 
@@ -114,10 +114,10 @@ The Today `TaskList` does not list generated tasks one by one: `groupGeneratedTa
 
 ### Vegetable Database
 
-Split into index, per-category data files, and lazy loader for performance:
+Split into a lightweight index and per-category data files:
 - `src/lib/vegetables/index.ts` - lightweight index for dropdowns/search
 - `src/lib/vegetables/data/*.ts` - 17 per-category files (leafy-greens, root-vegetables, brassicas, etc.)
-- `src/lib/vegetable-database.ts` - combines all category files into single array
+- `src/lib/vegetable-database.ts` - combines all category files into a single array, with `getVegetableById` lookups
 
 ### Preserving Guides
 
@@ -152,7 +152,7 @@ The share/receive flow (temporary Upstash Redis upload, 6-character code, QR) wa
 
 ### Authentication (Clerk)
 
-Opt-in user authentication via `@clerk/nextjs`. `ClerkProvider` wraps the app in `src/app/layout.tsx`. The proxy (`src/proxy.ts`, Next 16's name for middleware) uses `clerkMiddleware` with CSP headers allowing Clerk and Supabase domains. All routes remain public — auth is opt-in for cloud sync.
+Opt-in user authentication via `@clerk/nextjs`. `ClerkProvider` wraps the app in `src/app/layout.tsx`. The proxy (`src/proxy.ts`, Next 16's name for middleware) uses `clerkMiddleware` and sets the CSP header built by `src/lib/security/csp.ts` (allowing Clerk, Supabase and the browser-fetched weather APIs). All routes remain public — auth is opt-in for cloud sync.
 
 Sign-in/sign-up pages at `/sign-in` and `/sign-up` use Clerk's pre-built components with catch-all routes. Navigation shows `UserButton` when signed in, "Sign in" link when not. Account deletion is in the Settings Data tab's Danger Zone (visible when signed in).
 
@@ -178,7 +178,7 @@ Environment: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. A Cler
 
 ### GDPR Compliance
 
-`GET /api/account` exports user data as JSON download. `DELETE /api/account` deletes the Supabase row. Both require Clerk authentication. No UI calls the GET export; the Settings Data tab's Transfer section exports a local JSON backup file, and its Danger Zone calls `DELETE /api/account` for account deletion (signed in only).
+`GET /api/account` exports user data as JSON download. `DELETE /api/account` deletes the user's `allotments` row and its `allotment_history` snapshots (not the `ai_usage` counter or the Clerk user); the settings page then clears the local Yjs IndexedDB, the legacy allotment key with its backups, and the cloud-lineage flags (`clearLocalAllotmentData` in `src/lib/account-deletion.ts`). Both routes require Clerk authentication. No UI calls the GET export; the Settings Data tab's Transfer section exports a local JSON backup file, and its Danger Zone calls `DELETE /api/account` for account deletion (signed in only).
 
 ### AI Advisor
 
@@ -274,7 +274,7 @@ See `docs/adrs/018-variety-refactor.md` for details on the v13 consolidation. Se
 - Tailwind CSS for styling
 - Playwright tests must pass before pushing
 - Test files: unit tests in `src/__tests__/`, e2e tests in `tests/`
-- Immutable update patterns: storage functions return new data, never mutate
+- Data writes go through `mutate(fn)` on the Yjs store in the domain hooks; `src/services/*` functions are read-only queries that never mutate their input
 
 ## Current Plan
 

@@ -1,6 +1,6 @@
 # Simplification and Bug-Fix Plan (2026-09)
 
-Status: in progress (plan merged in #592). Baseline commit: `49a23f0` (origin/main, #585). Delete this file when the last wave lands, per the documentation hygiene rule.
+Status: in progress (plan merged in #592). Waves 0 and 1 are merged; Waves 2 and 3 are open (see Status at the bottom). Baseline commit: `49a23f0` (origin/main, #585). Delete this file when the last wave lands, per the documentation hygiene rule.
 
 ## Resume here
 
@@ -120,7 +120,7 @@ The sync lane is strictly sequential because every step touches `useYjsDoc` and 
 | WP | Goal | Size |
 |---|---|---|
 | 20 | Tests: shared `src/__tests__/fixtures/allotment.ts` replacing about 17 local factories; `environment: 'node'` for `lib/**` tests (jsdom is 66% of test time); direct tests for `useDataTransfer`, `useAllotmentPlantings`, `useAllotmentVarieties` and the middleware; un-skip or delete `tests/ai-advisor.spec.ts`; recheck coverage thresholds after the deletions | M |
-| 21 | Docs: `current-plan.md` cut from 1,099 lines to under 100 lines of open work; delete the shipped plans (`season-observer.md`, `compost-love.md`), stale research docs, the superpowers Step 3 spec and `blog-draft.md`; mark ADRs 002, 008 and 024 superseded by 027; renumber the duplicate `sql/004-*`; final CLAUDE.md pass; delete this file | M |
+| 21 | Docs: `current-plan.md` cut from 1,099 lines to under 100 lines of open work; delete the shipped plans (`season-observer.md`, `compost-love.md`), stale research docs, the superpowers Step 3 spec and `blog-draft.md`; mark ADRs 002, 008 and 024 superseded by 027; renumber the duplicate `sql/004-*`; final AGENTS.md pass; delete this file once Waves 2 and 3 land | M |
 | 22 | Security hardening: confirm production uses a Clerk production key and align the CSP (decision 4); drop `unsafe-eval` in production and move toward nonces; Sentry `instrumentation-client.ts` and `onRequestError` (verify with a real build); `allotment_history` retention job | M |
 | 23 | Middleware to `proxy.ts` for the Next 16 convention (verify with a build first) | S |
 
@@ -132,22 +132,51 @@ The loop's exit metric is measured, not estimated. After each wave, record the n
 
 ## Status
 
+Updated 2026-12-20 after the dependency and simplification uplift (WP-21). GitHub stays the source of truth.
+
 | WP | State | PR |
 |---|---|---|
 | 00 | merged 2026-10-02 | #605 |
-| 01 | open, reviewed and green; waiting for the user to apply `sql/005-ai-usage-increment-rpc.sql` in Supabase, then merge, deploy, then apply `sql/006-ai-usage-lockdown.sql` | #606 |
+| 01 | superseded: the atomic quota landed in #700 (`sql/005-ai-usage-atomic-increment.sql`) and the atomic limiter TTL in #708; #606 closed | #700, #708 |
 | 02 | merged 2026-10-02 | #608 |
 | 03 | merged 2026-10-02 | #609 |
 | 04 | merged 2026-10-02 | #610 |
 | 05 | merged 2026-10-02 | #607 |
-| 06, 08 | ready to launch (dependencies merged) | |
-| 07 | blocked by WP-01 (#606) | |
-| 09, 10 | blocked by 08 and 07 respectively | |
-| 11–19 | blocked by dependencies | |
-| 20–23 | blocked by Wave 2 | |
+| 06 | merged 2026-12-20 | #711 |
+| 07 | merged 2026-12-20 | #712 |
+| 08 | merged 2026-12-20 | #709 |
+| 09 | merged 2026-12-20 | #710 |
+| 10 | merged 2026-12-20 | #716 |
+| 11 | ready (02 and 10 merged) | |
+| 12, 13 | blocked by 11, then 12 (13's other dependency, 01, is settled) | |
+| 14 | ready (08 merged) | |
+| 15 | blocked by 14 | |
+| 16 | ready, except the allotment page part, which waits for 14 | |
+| 17 | blocked by 14 (03 merged) | |
+| 18 | ready (03 merged) | |
+| 19 | ready (09 merged) | |
+| 20 | partial: lib, services and api unit tests run in Node (#714); the shared fixtures, the direct hook tests, `ai-advisor.spec.ts` and the coverage recheck are still open | #714 |
+| 21 | this PR: docs cleanup, ADRs 002/008/024 marked superseded, `sql/004-revoke-rpc-permissions.sql` renumbered to `006`. This file stays until Waves 2 and 3 land | |
+| 22 | open | |
+| 23 | merged 2026-12-20 | #715 |
 
-### Carry-over from the Wave 0 session (2026-10-02)
+Also merged in the uplift, outside the WP numbering: #707 (vite 8.4.4 for the critical advisory GHSA-p4f5-76q4-ffq7, `semver` override under `@serwist/next`, in-range refresh, `npm audit` clean; superseded Dependabot #703 to #705), #713 (react-grid-layout 3 and react-resizable 5, plus a drag e2e test) and #717 (drag test robustness).
 
-A resuming session handles these before or alongside Wave 1. First ask the user whether `sql/005` has been applied; if so, update #606 with main, recheck CI and Copilot comments, and merge it once they confirm, then remind them to apply `sql/006` after the deploy. Record the Wave 0 metrics (see "The agent loop") once #606 is merged. Still awaiting the user: approval to delete the four unreferenced `tests/test-*.json` fixtures (the permission classifier blocked it in WP-05), and a decision on the open Dependabot alerts on main (two high and one medium for transitive `brace-expansion`, one medium for `fast-uri`). Small follow-ups found in review now belong to later packages: the frost banner still lists indoor-sown seedlings that have not been transplanted (WP-17), `docs/research/repo-analysis-and-improvements.md` still mentions the deleted vegetable loader (WP-21), and after a cloud adoption `selectedYear` can point at a season the adopted doc lacks (WP-12).
+### Wave 1 metrics (2026-12-20, origin/main at `6831236`)
+
+| Metric | Baseline (`49a23f0`) | After Wave 1 | Change |
+|---|---|---|---|
+| Non-test TS/TSX lines in `src/` | 60.4k | 53,626 | -6.8k (-11%) |
+| Unit tests (passed, 11 skipped by design) | 1510 | 1374 | -136, deleted along with the code they covered |
+| Unit test wall time (`npm run test:unit`) | 43s | 6.9s (7.3s with npm startup) | -84%, mostly from running lib/services/api tests in Node (#714) |
+| knip unused exports / exported types | not recorded | 37 / 40 (plus 1 unused file, `src/app/sw.ts`, a false positive; 1 unused devDependency, `serwist`; 3 duplicate exports) | |
+
+Lines are measured with `find src -name '*.ts' -o -name '*.tsx' | grep -v __tests__ | xargs wc -l`, knip with `npx knip --reporter json`, and the tests after `npm ci`. The knip leftovers are mostly dead exports in `task-generator.ts`, `date-calculator.ts`, `preservation/resources.ts` and unused type exports; WP-18 and WP-19 are the natural places to clear them.
+
+### Carry-over (2026-12-20)
+
+Owner actions, not agent work: restore the paused production Supabase project (the "Keep Supabase awake" workflow fails because `/api/health` reports `supabase: unavailable`; Redis is ok); confirm `sql/005-ai-usage-atomic-increment.sql` is applied in production (unknown); disable the GitHub Pages site in the repo settings, since ismaelmartinez.github.io/bonnie-wee-plot still serves an old static build now that `deploy.yml` is gone.
+
+Follow-ups found during Wave 1 that no WP owns yet: the AI `add_planting` tool does not sync seed varieties the way `useAllotmentPlantings.addPlanting` does; most `photo-store.ts` exports are unused. TypeScript 7 stays on hold because the typescript-eslint 8.76 peer range is `>=4.8.4 <6.1.0`.
 
 Lessons for the loop. Implementer and reviewer agents must run long commands in the background or with short timeouts, because a watchdog kills any agent silent for ten minutes and all six stalled at once in Wave 0. Marking a PR ready triggers a Copilot review that found real bugs on three of six PRs, so mark ready early and treat its comments as part of the review. Branch protection is strict (up to date with main before merging) and Dependabot auto-merges keep moving main, so merge one PR at a time with `gh pr update-branch`, wait for CI, then merge, without `--auto`. The delegate-local hook blocks inline commit messages and review replies, so draft them with its recipes.

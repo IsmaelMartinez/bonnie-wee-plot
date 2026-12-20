@@ -37,7 +37,7 @@ Configuration files created:
 
 A custom structured logging utility was created at `src/lib/logger.ts` rather than using a third-party library. This decision was made because Next.js 15 serverless functions have constraints around library initialization, the requirements are simple (log levels, timestamps, metadata), and the utility provides a foundation for future integration with services like Axiom.
 
-The logger provides four log levels (debug, info, warn, error) with each log entry containing timestamp, level, message, and optional metadata. In production, logs are queued for potential batch sending to an aggregation service. The minimum log level is configurable and defaults to `info` in production and `debug` in development.
+The logger provides four log levels (debug, info, warn, error) with each log entry containing timestamp, level, message, and optional metadata. The minimum log level is configurable and defaults to `info` in production and `debug` in development.
 
 High-priority console.error calls in `src/services/allotment-storage.ts` and `src/app/api/ai-advisor/route.ts` were replaced with structured logger calls to demonstrate the pattern.
 
@@ -69,7 +69,7 @@ The application now has production-ready error visibility with errors captured a
 
 ### Negative
 
-Bundle size increases slightly with Sentry adding approximately 20KB to the client bundle (tree-shaken). Environment configuration is required since Sentry DSN must be provided for production deployment. There is some log queue memory usage in production as logs are queued before being flushed.
+Bundle size increases slightly with Sentry adding approximately 20KB to the client bundle (tree-shaken). Environment configuration is required since Sentry DSN must be provided for production deployment.
 
 ### Neutral
 
