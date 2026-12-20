@@ -251,24 +251,6 @@ export function getVegetableIndexById(id: string): VegetableIndex | undefined {
 }
 
 /**
- * Get all vegetables by category (index only)
- */
-export function getVegetableIndexByCategory(category: VegetableCategory): VegetableIndex[] {
-  return vegetableIndex.filter(v => v.category === category)
-}
-
-/**
- * Search vegetables by name (index only)
- */
-export function searchVegetableIndex(query: string): VegetableIndex[] {
-  const lowerQuery = query.toLowerCase()
-  return vegetableIndex.filter(v =>
-    v.name.toLowerCase().includes(lowerQuery) ||
-    v.id.toLowerCase().includes(lowerQuery)
-  )
-}
-
-/**
  * Scored vegetable result for ranked search
  */
 export interface ScoredVegetable extends VegetableIndex {

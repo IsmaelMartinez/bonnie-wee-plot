@@ -54,25 +54,3 @@ export function getCompanionStatusForPlanting(
 
   return { goods, bads }
 }
-
-/**
- * Calculate companion status using just vegetable IDs (simpler than Planting[])
- * Returns status with 'good' | 'neutral' | 'bad' classification
- */
-export function getCompanionStatusByIds(
-  plantId: string,
-  plantedVegetableIds: string[]
-): { status: 'good' | 'neutral' | 'bad'; goodWith: string[]; badWith: string[] } {
-  const goodWith: string[] = []
-  const badWith: string[] = []
-
-  for (const plantedId of plantedVegetableIds) {
-    const compat = checkCompanionCompatibility(plantId, plantedId)
-    const plantedVeg = getVegetableById(plantedId)
-    if (compat === 'good' && plantedVeg) goodWith.push(plantedVeg.name)
-    if (compat === 'bad' && plantedVeg) badWith.push(plantedVeg.name)
-  }
-
-  const status = badWith.length > 0 ? 'bad' : goodWith.length > 0 ? 'good' : 'neutral'
-  return { status, goodWith, badWith }
-}

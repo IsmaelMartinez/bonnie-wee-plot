@@ -7,7 +7,7 @@
  * This file re-exports the combined array for backward compatibility.
  */
 
-import { Vegetable, VegetableCategory } from '@/types/garden-planner'
+import { Vegetable } from '@/types/garden-planner'
 
 import { leafyGreens } from '@/lib/vegetables/data/leafy-greens'
 import { rootVegetables } from '@/lib/vegetables/data/root-vegetables'
@@ -58,10 +58,6 @@ export function getVegetableName(id: string): string | undefined {
   return vegetablesById.get(id)?.name
 }
 
-export function getVegetablesByCategory(category: VegetableCategory): Vegetable[] {
-  return vegetables.filter(v => v.category === category)
-}
-
 export function searchVegetables(query: string): Vegetable[] {
   const lowerQuery = query.toLowerCase()
   return vegetables.filter(v =>
@@ -70,23 +66,9 @@ export function searchVegetables(query: string): Vegetable[] {
   )
 }
 
-export function getVegetablesForMonth(month: number, type: 'sow' | 'harvest'): Vegetable[] {
-  return vegetables.filter(v => {
-    if (type === 'sow') {
-      return v.planting.sowOutdoorsMonths.includes(month as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12) ||
-             v.planting.sowIndoorsMonths.includes(month as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12)
-    }
-    return v.planting.harvestMonths.includes(month as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12)
-  })
-}
-
-export function getAllCategories(): VegetableCategory[] {
-  return [...new Set(vegetables.map(v => v.category))]
-}
-
 // ============ MAINTENANCE HELPERS ============
 
-export type MaintenanceType = 'prune' | 'feed' | 'mulch'
+type MaintenanceType = 'prune' | 'feed' | 'mulch'
 
 export interface MaintenanceTask {
   vegetable: Vegetable
@@ -116,11 +98,4 @@ export function getMaintenanceForMonth(month: number): MaintenanceTask[] {
   })
 
   return tasks
-}
-
-/**
- * Get all vegetables with any maintenance data (trees, shrubs, perennials)
- */
-export function getPerennialsWithMaintenance(): Vegetable[] {
-  return vegetables.filter(v => v.maintenance !== undefined)
 }

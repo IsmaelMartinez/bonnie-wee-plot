@@ -1,63 +1,9 @@
 /**
- * Physical allotment layout data
- * Updated to reflect the correct 9-area bed structure
- * 
- * Layout (North at top):
- * ┌──────────────────────────────────────────────────────────────────────────┐
- * │  E (problem)  │  WILDISH AREA     │  COMPOST  │  PATH  │                 │
- * │  ┌─────────┐  ┌──────────┐ ┌──────────┐  ┌──────┐ ┌─────┐                │
- * │  │ Rhubarb │  │   B2'    │ │   B1'    │  │Berry │ │  A  │                │
- * │  │ Apple   │  │  garlic  │ │ strawb   │  │area  │ │     │                │
- * │  │ Tree    │  ├──────────┤ ├──────────┤  └──────┘ └─────┘                │
- * │  │ ┌─────┐ │  │   B2     │ │   B1     │           ┌─────┐                │
- * │  │ │  C  │ │  │ Garlic   │ │ Pak choi │           │RASP │                │
- * │  │ │POOR │ │  │ Onion    │ │ Cauli    │           │     │                │
- * │  │ └─────┘ │  │ Broad    │ │ Carrots  │           └─────┘                │
- * │  │ Straw+  │  │ beans    │ │          │                                  │
- * │  │ Damson  │  └──────────┘ └──────────┘                                  │
- * │  └─────────┘        small path                                           │
- * │  ┌─────────┐  ┌───────────────────────┐   ┌──────────────┐               │
- * │  │Flowers  │  │        BED D          │   │Shed/Herbs    │               │
- * │  │Apple    │  │      POTATOES         │   │Blackcurrant  │               │
- * │  └─────────┘  └───────────────────────┘   └──────────────┘               │
- * └──────────────────────────────────────────────────────────────────────────┘
+ * Allotment grid display data: legacy bed colours and the grid item config
+ * used by AllotmentGrid (react-grid-layout).
  */
 
-import { 
-  AllotmentLayout, 
-  PhysicalBed, 
-  PermanentPlanting, 
-  InfrastructureItem,
-  PhysicalBedId
-} from '@/types/garden-planner'
-
-// Physical bed definitions - Start empty for fresh installs
-// Users add areas through the UI using AddAreaForm
-export const physicalBeds: PhysicalBed[] = []
-
-// Permanent plantings - Start empty for fresh installs
-// Users add trees, berries, herbs through the UI using AddAreaForm
-export const permanentPlantings: PermanentPlanting[] = []
-
-// Infrastructure items - Start empty for fresh installs
-// Users add sheds, compost bins, paths through the UI using AddAreaForm
-export const infrastructure: InfrastructureItem[] = []
-
-// Complete allotment layout
-export const allotmentLayout: AllotmentLayout = {
-  id: 'edinburgh-allotment',
-  name: 'My Edinburgh Allotment',
-  gridRows: 25,
-  gridCols: 20,
-  beds: physicalBeds,
-  permanentPlantings: permanentPlantings,
-  infrastructure: infrastructure
-}
-
-// Helper to get bed by ID
-export function getBedById(bedId: PhysicalBedId): PhysicalBed | undefined {
-  return physicalBeds.find(b => b.id === bedId)
-}
+import { PhysicalBedId } from '@/types/garden-planner'
 
 // Get bed color for display
 export const BED_COLORS: Record<PhysicalBedId, string> = {
@@ -72,27 +18,11 @@ export const BED_COLORS: Record<PhysicalBedId, string> = {
   'raspberries': '#ec4899' // pink - perennial
 }
 
-// Get rotation group display name
-export const ROTATION_GROUP_NAMES: Record<string, string> = {
-  'legumes': 'Legumes (Peas & Beans)',
-  'brassicas': 'Brassicas (Cabbage Family)',
-  'roots': 'Root Vegetables',
-  'solanaceae': 'Solanaceae (Potatoes & Tomatoes)',
-  'alliums': 'Alliums (Onion Family)',
-  'cucurbits': 'Cucurbits (Squash Family)',
-  'permanent': 'Permanent Plantings'
-}
-
-// All bed IDs for iteration
-export const ALL_BED_IDS: PhysicalBedId[] = [
-  'A', 'B1', 'B1-prime', 'B2', 'B2-prime', 'C', 'D', 'E', 'raspberries'
-]
-
 // ============================================================================
 // GRID LAYOUT CONFIGURATION (for react-grid-layout)
 // ============================================================================
 
-export type GridItemType = 'bed' | 'perennial' | 'infrastructure' | 'area' | 'tree' | 'path'
+type GridItemType = 'bed' | 'perennial' | 'infrastructure' | 'area' | 'tree' | 'path'
 
 export interface GridItemConfig {
   i: string           // Unique ID

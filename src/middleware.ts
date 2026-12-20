@@ -18,7 +18,7 @@ function addSecurityHeaders(response: NextResponse) {
   response.headers.set('X-Frame-Options', 'DENY')
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-  response.headers.set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()')
+  response.headers.set('Permissions-Policy', 'camera=(), geolocation=(self), microphone=()')
 }
 
 function handleRequest(request: NextRequest): NextResponse {

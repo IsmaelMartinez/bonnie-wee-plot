@@ -1,55 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  searchVegetableIndex,
   searchAndScoreVegetables,
   vegetableIndex,
 } from '@/lib/vegetables/index'
-
-describe('searchVegetableIndex', () => {
-  it('should find vegetables by exact name match', () => {
-    const results = searchVegetableIndex('Lettuce')
-    expect(results.some(v => v.id === 'lettuce')).toBe(true)
-  })
-
-  it('should be case-insensitive', () => {
-    const results = searchVegetableIndex('lettuce')
-    expect(results.some(v => v.id === 'lettuce')).toBe(true)
-  })
-
-  it('should match partial names (substring)', () => {
-    const results = searchVegetableIndex('lett')
-    expect(results.some(v => v.id === 'lettuce')).toBe(true)
-  })
-
-  it('should match by ID', () => {
-    const results = searchVegetableIndex('pak-choi')
-    expect(results.some(v => v.id === 'pak-choi')).toBe(true)
-  })
-
-  it('should return empty array for no matches', () => {
-    const results = searchVegetableIndex('zzzzz-nonexistent')
-    expect(results).toEqual([])
-  })
-
-  it('should return multiple matches for broad queries', () => {
-    const results = searchVegetableIndex('bean')
-    expect(results.length).toBeGreaterThan(1)
-    // Should match runner beans, broad beans, french beans, etc.
-    expect(results.some(v => v.id === 'runner-beans')).toBe(true)
-    expect(results.some(v => v.id === 'broad-beans')).toBe(true)
-  })
-
-  it('should match names with parenthetical content', () => {
-    const results = searchVegetableIndex('Daikon')
-    expect(results.some(v => v.id === 'mooli')).toBe(true)
-  })
-
-  it('should match partial ID', () => {
-    const results = searchVegetableIndex('cherry')
-    expect(results.some(v => v.id === 'cherry-tomato')).toBe(true)
-    expect(results.some(v => v.id === 'cherry-tree')).toBe(true)
-  })
-})
 
 describe('searchAndScoreVegetables', () => {
   describe('scoring', () => {
