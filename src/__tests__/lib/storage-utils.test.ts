@@ -10,8 +10,6 @@ import {
   checkStorageQuota,
   createPreImportBackup,
   restoreFromBackup,
-  listBackups,
-  deleteBackup,
 } from '@/lib/storage-utils'
 import { AllotmentData, STORAGE_KEY, CURRENT_SCHEMA_VERSION } from '@/types/unified-allotment'
 import * as allotmentStorage from '@/services/allotment-storage'
@@ -185,57 +183,6 @@ describe('Backup/Restore Functionality', () => {
 
     expect(result.success).toBe(false)
     expect(result.error).toMatch(/corrupted|invalid/i)
-  })
-})
-
-describe('Backup Management', () => {
-  beforeEach(() => {
-    Object.defineProperty(global, 'localStorage', {
-      value: localStorageMock,
-      writable: true,
-    })
-    localStorageMock.clear()
-    vi.clearAllMocks()
-  })
-
-  it('lists all available backups', () => {
-    // Create multiple backups
-    const backup1 = `${STORAGE_KEY}-pre-import-${Date.now() - 1000}`
-    const backup2 = `${STORAGE_KEY}-pre-import-${Date.now()}`
-
-    localStorageMock.setItem(backup1, JSON.stringify(mockAllotmentData))
-    localStorageMock.setItem(backup2, JSON.stringify(mockAllotmentData))
-    localStorageMock.setItem('other-key', 'not a backup')
-
-    const backups = listBackups()
-
-    expect(backups).toHaveLength(2)
-    expect(backups[0].key).toBe(backup2) // Newest first
-    expect(backups[1].key).toBe(backup1)
-    expect(backups[0].timestamp).toBeDefined()
-    expect(backups[0].sizeKB).toBeGreaterThan(0)
-  })
-
-  it('returns empty array when no backups exist', () => {
-    const backups = listBackups()
-    expect(backups).toEqual([])
-  })
-
-  it('deletes a backup successfully', () => {
-    const backupKey = `${STORAGE_KEY}-pre-import-12345`
-    localStorageMock.setItem(backupKey, JSON.stringify(mockAllotmentData))
-
-    const result = deleteBackup(backupKey)
-
-    expect(result.success).toBe(true)
-    expect(localStorageMock.getItem(backupKey)).toBeNull()
-  })
-
-  it('handles deletion of non-existent backup gracefully', () => {
-    const result = deleteBackup('non-existent-backup')
-
-    // Should still succeed (idempotent operation)
-    expect(result.success).toBe(true)
   })
 })
 

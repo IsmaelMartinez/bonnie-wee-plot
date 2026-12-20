@@ -8,43 +8,8 @@
  * expose the Add Planting flow.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  isBedLikeKind,
-  getAllBeds,
-  getBedAreaById,
-} from '@/services/allotment-storage'
-import {
-  CURRENT_SCHEMA_VERSION,
-  type AllotmentData,
-  type Area,
-  type AreaKind,
-} from '@/types/unified-allotment'
-
-function area(id: string, kind: AreaKind, isArchived = false): Area {
-  return {
-    id,
-    kind,
-    name: id,
-    canHavePlantings: kind !== 'infrastructure',
-    createdAt: '2025-01-01T00:00:00.000Z',
-    ...(isArchived ? { isArchived } : {}),
-  }
-}
-
-function dataWithAreas(areas: Area[]): AllotmentData {
-  return {
-    version: CURRENT_SCHEMA_VERSION,
-    meta: {
-      name: 'Test Allotment',
-      createdAt: '2025-01-01T00:00:00.000Z',
-      updatedAt: '2025-01-01T00:00:00.000Z',
-    },
-    layout: { areas },
-    seasons: [],
-    currentYear: 2026,
-    varieties: [],
-  } as unknown as AllotmentData
-}
+import { isBedLikeKind } from '@/services/allotment-storage'
+import type { AreaKind } from '@/types/unified-allotment'
 
 describe('isBedLikeKind', () => {
   it.each(['rotation-bed', 'perennial-bed', 'other'] as AreaKind[])(
@@ -63,26 +28,5 @@ describe('isBedLikeKind', () => {
 
   it('returns false for undefined (unresolved area)', () => {
     expect(isBedLikeKind(undefined)).toBe(false)
-  })
-})
-
-describe('legacy bed queries keep rotation+perennial semantics', () => {
-  // Deliberate: getAllBeds/getBedAreaById feed the deprecated PhysicalBed
-  // wrappers whose 'rotation'|'perennial' status has no representation for
-  // 'other'. Selection routing uses isBedLikeKind instead.
-  const data = dataWithAreas([
-    area('bed-a', 'rotation-bed'),
-    area('asparagus-bed', 'perennial-bed'),
-    area('flower-patch', 'other'),
-    area('shed', 'infrastructure'),
-  ])
-
-  it("getAllBeds excludes 'other' areas", () => {
-    expect(getAllBeds(data).map(a => a.id)).toEqual(['bed-a', 'asparagus-bed'])
-  })
-
-  it("getBedAreaById returns undefined for an 'other' area", () => {
-    expect(getBedAreaById(data, 'flower-patch')).toBeUndefined()
-    expect(getBedAreaById(data, 'bed-a')?.id).toBe('bed-a')
   })
 })

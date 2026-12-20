@@ -6,9 +6,8 @@ import type { PerennialStatus } from '@/types/unified-allotment'
  * 1. CORE TYPES (actively used across the codebase):
  *    - VegetableCategory, Vegetable, RotationGroup, Month, WaterRequirement, DifficultyLevel
  *
- * 2. LEGACY TYPES (superseded by unified-allotment.ts, still used by the
- *    area-query compatibility wrappers):
- *    - PhysicalBedId, PhysicalBed, PermanentPlanting, InfrastructureItem
+ * 2. LEGACY TYPES (superseded by unified-allotment.ts):
+ *    - PhysicalBedId
  */
 
 // Vegetable Categories
@@ -279,63 +278,6 @@ export const CATEGORY_INFO: CategoryInfo[] = [
  * Kept as string alias for backward compatibility during migration.
  */
 export type PhysicalBedId = string
-
-/**
- * @deprecated Use Area.kind from unified-allotment.ts instead.
- */
-export type BedStatus = 'rotation' | 'perennial'
-
-/**
- * @deprecated Use Area from unified-allotment.ts instead.
- * Physical bed in the allotment layout (legacy type for migration)
- */
-export interface PhysicalBed {
-  id: PhysicalBedId
-  name: string                    // e.g., "Bed A - Legumes"
-  description?: string
-  status: BedStatus               // Whether bed is in rotation or perennial
-  gridPosition?: {                // Optional - not all beds have precise grid positions
-    startRow: number
-    startCol: number
-    endRow: number
-    endCol: number
-  }
-  rotationGroup?: RotationGroup   // Primary rotation group for this bed
-}
-
-/**
- * @deprecated Use Area from unified-allotment.ts instead.
- * Permanent plantings (fruit trees, berries, etc.) - legacy type for migration
- */
-export interface PermanentPlanting {
-  id: string
-  name: string                    // e.g., "Apple Tree (North)"
-  type: 'fruit-tree' | 'berry' | 'perennial-veg' | 'herb'
-  plantId?: string                // Reference to vegetable database
-  variety?: string                // e.g., "Discovery"
-  plantedYear?: number
-  gridPosition?: {
-    row: number
-    col: number
-  }
-  notes?: string
-}
-
-/**
- * @deprecated Use Area from unified-allotment.ts instead.
- * Infrastructure items (shed, compost, paths) - legacy type for migration
- */
-export interface InfrastructureItem {
-  id: string
-  type: 'shed' | 'compost' | 'water-butt' | 'path' | 'greenhouse' | 'pond' | 'wildlife' | 'other'
-  name: string
-  gridPosition?: {
-    startRow: number
-    startCol: number
-    endRow: number
-    endCol: number
-  }
-}
 
 // Success rating for plantings
 export type PlantingSuccess = 'excellent' | 'good' | 'fair' | 'poor'

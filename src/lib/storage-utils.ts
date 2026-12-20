@@ -20,15 +20,6 @@ export interface StorageQuota {
 }
 
 /**
- * Backup metadata
- */
-export interface BackupInfo {
-  key: string
-  timestamp: number
-  sizeKB: number
-}
-
-/**
  * Result of backup operation
  */
 export interface BackupResult {
@@ -201,72 +192,6 @@ export function restoreFromBackup(backupKey: string): RestoreResult {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error restoring backup',
-    }
-  }
-}
-
-/**
- * List all available backups
- *
- * Returns backups sorted by timestamp (newest first)
- */
-export function listBackups(): BackupInfo[] {
-  if (typeof window === 'undefined') {
-    return []
-  }
-
-  const backups: BackupInfo[] = []
-  const backupPrefix = `${STORAGE_KEY}-pre-import-`
-
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key && key.startsWith(backupPrefix)) {
-        const value = localStorage.getItem(key)
-        if (value) {
-          // Extract timestamp from key
-          const timestampStr = key.replace(backupPrefix, '')
-          const timestamp = parseInt(timestampStr, 10)
-
-          backups.push({
-            key,
-            timestamp,
-            sizeKB: value.length / 1024,
-          })
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Failed to list backups:', error)
-  }
-
-  // Sort by timestamp (newest first)
-  return backups.sort((a, b) => b.timestamp - a.timestamp)
-}
-
-/**
- * Delete a backup
- *
- * @param backupKey The key of the backup to delete
- */
-export function deleteBackup(backupKey: string): RestoreResult {
-  if (typeof window === 'undefined') {
-    return {
-      success: false,
-      error: 'localStorage not available (running on server)',
-    }
-  }
-
-  try {
-    localStorage.removeItem(backupKey)
-    return {
-      success: true,
-    }
-  } catch (error) {
-    console.error('Failed to delete backup:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error deleting backup',
     }
   }
 }

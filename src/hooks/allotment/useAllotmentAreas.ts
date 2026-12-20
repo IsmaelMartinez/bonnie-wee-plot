@@ -20,16 +20,10 @@ import {
 } from '@/types/unified-allotment'
 import {
   PhysicalBedId,
-  PhysicalBed,
   AllotmentItemRef,
   AllotmentItemType,
-  PermanentPlanting,
-  InfrastructureItem,
 } from '@/types/garden-planner'
 import {
-  getBedById,
-  getPermanentPlantingById,
-  getInfrastructureById,
   getAreaById,
   getAreasByKind as storageGetAreasByKind,
   getAllAreas as storageGetAllAreas,
@@ -56,11 +50,6 @@ export interface UseAllotmentAreasReturn {
   selectItem: (ref: AllotmentItemRef | null) => void
   selectBed: (bedId: PhysicalBedId | null) => void
   getSelectedItemType: () => AllotmentItemType | null
-
-  // Legacy getters (for backward compatibility)
-  getPermanentPlanting: (id: string) => PermanentPlanting | undefined
-  getInfrastructureItem: (id: string) => InfrastructureItem | undefined
-  getBed: (bedId: PhysicalBedId) => PhysicalBed | undefined
 
   // v10 Area CRUD
   getArea: (id: string) => Area | undefined
@@ -116,18 +105,6 @@ export function useAllotmentAreas({
     return selectedItemRef?.type || null
   }, [selectedItemRef])
 
-  // ============ LEGACY GETTERS ============
-
-  const getPermanentPlantingData = useCallback((id: string): PermanentPlanting | undefined => {
-    if (!data) return undefined
-    return getPermanentPlantingById(data, id)
-  }, [data])
-
-  const getInfrastructureItemData = useCallback((id: string): InfrastructureItem | undefined => {
-    if (!data) return undefined
-    return getInfrastructureById(data, id)
-  }, [data])
-
   // ============ BED SELECTION (LEGACY) ============
 
   const selectBed = useCallback((bedId: PhysicalBedId | null) => {
@@ -139,11 +116,6 @@ export function useAllotmentAreas({
       setSelectedItemRef(null)
     }
   }, [])
-
-  const getBed = useCallback((bedId: PhysicalBedId) => {
-    if (!data) return undefined
-    return getBedById(data, bedId)
-  }, [data])
 
   // ============ V10 UNIFIED AREA OPERATIONS ============
 
@@ -271,11 +243,6 @@ export function useAllotmentAreas({
     selectItem,
     selectBed,
     getSelectedItemType,
-
-    // Legacy getters
-    getPermanentPlanting: getPermanentPlantingData,
-    getInfrastructureItem: getInfrastructureItemData,
-    getBed,
 
     // v10 Area CRUD
     getArea: getAreaData,
