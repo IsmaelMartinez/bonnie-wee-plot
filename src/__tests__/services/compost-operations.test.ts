@@ -1,20 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
-  addCompostPile,
-  addCompostInput,
-  addCompostEvent,
-  updateCompostPile,
-  removeCompostPile,
   getCompostPilesNeedingTurn,
   pileNeedsTurning,
   getLastActivityDate,
   NEEDS_TURNING_THRESHOLD_DAYS,
 } from '@/services/compost-operations'
-import type {
-  CompostData,
-  CompostPile,
-  NewCompostPile,
-} from '@/types/compost'
+import type { CompostData, CompostPile } from '@/types/compost'
 
 const NOW = new Date('2026-05-09T12:00:00.000Z')
 
@@ -118,61 +109,20 @@ describe('compost needs-turning predicate', () => {
   })
 })
 
-describe('getCompostPilesNeedingTurn reactivity across mutations', () => {
-  function seed(): { data: CompostData; pileId: string } {
-    let data = emptyData()
-    const newPile: NewCompostPile = {
-      name: 'Bay 1',
-      systemType: 'hot-compost',
-      status: 'active',
-      startDate: daysAgo(NEEDS_TURNING_THRESHOLD_DAYS + 3),
+describe('getCompostPilesNeedingTurn', () => {
+  it('returns only the active/maturing piles that have gone quiet', () => {
+    const data: CompostData = {
+      ...emptyData(),
+      piles: [
+        makePile({ id: 'quiet', startDate: daysAgo(NEEDS_TURNING_THRESHOLD_DAYS + 3) }),
+        makePile({
+          id: 'turned',
+          startDate: daysAgo(NEEDS_TURNING_THRESHOLD_DAYS + 3),
+          events: [{ id: 'e1', date: NOW.toISOString(), type: 'turn' }],
+        }),
+        makePile({ id: 'ready', status: 'ready', startDate: daysAgo(60) }),
+      ],
     }
-    data = addCompostPile(data, newPile)
-    return { data, pileId: data.piles[0].id }
-  }
-
-  it('reports the pile when it has gone unturned past the threshold', () => {
-    const { data } = seed()
-    expect(getCompostPilesNeedingTurn(data, NOW)).toHaveLength(1)
-  })
-
-  it('drops the pile from the list after a turn event is logged', () => {
-    const { data, pileId } = seed()
-    const updated = addCompostEvent(data, pileId, { date: NOW.toISOString(), type: 'turn' })
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
-  })
-
-  it('drops the pile from the list after a harvest event is logged', () => {
-    const { data, pileId } = seed()
-    const updated = addCompostEvent(data, pileId, { date: NOW.toISOString(), type: 'harvest' })
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
-  })
-
-  it('drops the pile from the list after fresh material is added', () => {
-    const { data, pileId } = seed()
-    const updated = addCompostInput(data, pileId, {
-      date: NOW.toISOString(),
-      material: 'Coffee grounds',
-      type: 'green',
-    })
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
-  })
-
-  it('drops the pile from the list when the user marks it ready (harvested out)', () => {
-    const { data, pileId } = seed()
-    const updated = updateCompostPile(data, pileId, { status: 'ready' })
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
-  })
-
-  it('drops the pile from the list when the user empties it (status applied)', () => {
-    const { data, pileId } = seed()
-    const updated = updateCompostPile(data, pileId, { status: 'applied' })
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
-  })
-
-  it('drops the pile from the list when the pile is removed entirely', () => {
-    const { data, pileId } = seed()
-    const updated = removeCompostPile(data, pileId)
-    expect(getCompostPilesNeedingTurn(updated, NOW)).toHaveLength(0)
+    expect(getCompostPilesNeedingTurn(data, NOW).map(p => p.id)).toEqual(['quiet'])
   })
 })

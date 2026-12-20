@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The AI tool executor must apply a confirmed tool call as a CRDT edit on the
  * live Yjs store (the same `mutate(fn)` path the domain hooks use), not by

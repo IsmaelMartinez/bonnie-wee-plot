@@ -5,7 +5,6 @@ import { AllotmentData, CURRENT_SCHEMA_VERSION, CompleteExport } from '@/types/u
 import { VarietyData } from '@/types/variety-data'
 import { saveAllotmentData, clearAllotmentData, getStorageStats, migrateSchemaForImport } from '@/services/allotment-storage'
 import { checkStorageQuota, createPreImportBackup, restoreFromBackup } from '@/lib/storage-utils'
-import { setImportInProgress } from '@/lib/persistence-signal'
 import { clearYjsIndexedDb } from '@/hooks/useYjsDoc'
 import { ImportError, ExportError } from '@/types/errors'
 
@@ -245,7 +244,6 @@ export function useDataTransfer({ data, onDataImported, flushSave }: UseDataTran
           return
         }
 
-        setImportInProgress(true)
         // Drop the Yjs IndexedDB store so the post-reload `useYjsDoc`
         // mount sees an empty doc and hydrates from the freshly-
         // imported localStorage. Without this, the previous session's

@@ -15,15 +15,13 @@ import {
 } from '@/types/unified-allotment'
 import { logger } from '@/lib/logger'
 
-import type { StorageResult } from '@/types/unified-allotment'
-
 export const MINIMUM_SUPPORTED_VERSION = 16
 
 /**
  * Create a backup before migration for recovery
  * Stored with version suffix to allow multiple backups
  */
-export function createMigrationBackup(data: AllotmentData): void {
+function createMigrationBackup(data: AllotmentData): void {
   const backupKey = `${STORAGE_KEY}-backup-v${data.version}`
   try {
     localStorage.setItem(backupKey, JSON.stringify(data))
@@ -31,42 +29,6 @@ export function createMigrationBackup(data: AllotmentData): void {
   } catch (error) {
     logger.warn('Failed to create migration backup', { backupKey, error: String(error) })
   }
-}
-
-/**
- * Restore from backup if available
- */
-export function restoreFromBackup(version: number): StorageResult<AllotmentData> {
-  const backupKey = `${STORAGE_KEY}-backup-v${version}`
-  try {
-    const backup = localStorage.getItem(backupKey)
-    if (!backup) {
-      return { success: false, error: `No backup found for version ${version}` }
-    }
-    const data = JSON.parse(backup) as AllotmentData
-    return { success: true, data }
-  } catch (error) {
-    logger.error('Failed to restore from backup', { version, error: String(error) })
-    return { success: false, error: 'Failed to restore backup' }
-  }
-}
-
-/**
- * List available backup versions
- */
-export function getAvailableBackups(): number[] {
-  const backups: number[] = []
-  const prefix = `${STORAGE_KEY}-backup-v`
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (key?.startsWith(prefix)) {
-      const version = parseInt(key.slice(prefix.length), 10)
-      if (!isNaN(version)) {
-        backups.push(version)
-      }
-    }
-  }
-  return backups.sort((a, b) => b - a)
 }
 
 /**
@@ -236,16 +198,6 @@ function migrateToV18(data: AllotmentData): AllotmentData {
 }
 
 // ============ LEGACY DATA MIGRATION ============
-
-/**
- * Check if migration from legacy data is needed
- */
-export function needsLegacyMigration(): boolean {
-  if (typeof window === 'undefined') return false
-
-  const stored = localStorage.getItem(STORAGE_KEY)
-  return !stored
-}
 
 /**
  * Create initial AllotmentData for fresh installation

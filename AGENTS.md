@@ -82,21 +82,21 @@ Query functions in `src/lib/variety-queries.ts`:
 
 ### Storage Service
 
-`src/services/allotment-storage.ts` is a barrel file re-exporting from focused modules:
+`src/services/allotment-storage.ts` is a barrel re-exporting the read helpers hooks and components use, from focused modules:
 - `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore writes that key (file import instead clears the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
-- `storage-validation.ts` — schema validation and data repair
-- `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16), backup/restore, legacy migration
-- `season-operations.ts` — season CRUD and year management
-- `planting-operations.ts` — planting CRUD, area season helpers, notes, garden events
-- `area-queries.ts` — area lookups, filtering by kind, legacy compatibility wrappers
-- `area-mutations.ts` — area CRUD, care logs, harvest tracking
-- `variety-operations.ts` — variety CRUD, seed inventory, supplier queries
-- `task-operations.ts` — custom tasks and maintenance tasks
-- `compost-operations.ts` — compost pile CRUD, inputs, events, and queries over `AllotmentData.compost`
-- `generic-storage.ts` — raw localStorage utilities
+- `storage-validation.ts` — schema validation and data repair (used on load; not re-exported by the barrel)
+- `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16; `migrateSchemaForImport` for imports; writes a `-backup-v<N>` copy before migrating) and the fresh-install default data
+- `season-operations.ts` — season lookups and `ensureCurrentYearSeason` (year rollover; imported directly, not through the barrel)
+- `planting-operations.ts` — area season, planting, note and garden event lookups
+- `area-queries.ts` — area lookups, filtering by kind, `isBedLikeKind`, rotation history
+- `area-mutations.ts` — care-log and harvest queries, `wasAreaActiveInYear`
+- `variety-operations.ts` — variety, seed inventory and supplier queries
+- `task-operations.ts` — custom task and maintenance task queries
+- `compost-operations.ts` — compost pile queries and the needs-turning predicate over `AllotmentData.compost`
+- `generic-storage.ts` — JSON get/set for other localStorage keys (not re-exported by the barrel)
 - `photo-store.ts` — care-log photo blobs in a separate plain IndexedDB database (not in the Yjs doc; not re-exported by the barrel)
 
-All existing imports from `@/services/allotment-storage` continue to work unchanged via the barrel file. These service functions are pure (they return new data); live writes from hooks go through `mutate(fn)` on the Yjs store, and `flushSave()` awaits IndexedDB persistence.
+None of these modules writes allotment data to the live store (`storage-core` only writes the legacy hand-off blob): every live write goes through `mutate(fn)` on the Yjs store in the domain hooks, and `flushSave()` awaits IndexedDB persistence.
 
 ### Date Calculator
 
