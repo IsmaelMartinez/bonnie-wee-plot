@@ -1,5 +1,5 @@
 /**
- * Content-Security-Policy for the app, extracted from the middleware so it can
+ * Content-Security-Policy for the app, extracted from the proxy (src/proxy.ts) so it can
  * be unit-tested without pulling in Clerk's middleware wrapper.
  *
  * The `connect-src` allowlist is the one that bites silently: every host the
