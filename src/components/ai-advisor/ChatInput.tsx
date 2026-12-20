@@ -1,21 +1,15 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Send, Camera, X, Clock } from 'lucide-react'
+import { Send, Camera, X } from 'lucide-react'
 import Image from 'next/image'
-
-interface RateLimitInfo {
-  cooldownMs: number
-  remainingRequests: number
-}
 
 interface ChatInputProps {
   onSubmit: (message: string, image?: File) => void
   isLoading: boolean
-  rateLimitInfo?: RateLimitInfo
 }
 
-export default function ChatInput({ onSubmit, isLoading, rateLimitInfo }: ChatInputProps) {
+export default function ChatInput({ onSubmit, isLoading }: ChatInputProps) {
   const [input, setInput] = useState('')
   const [selectedImage, setSelectedImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -138,21 +132,12 @@ export default function ChatInput({ onSubmit, isLoading, rateLimitInfo }: ChatIn
           )}
         </div>
 
-        {/* Helper text and rate limit status */}
-        <div className="flex items-center justify-between text-sm">
-          <div className="text-gray-500">
-            {validationError ? null : selectedImage ? (
-              <span className="text-zen-moss-600">📷 Image ready for analysis</span>
-            ) : (
-              <span>💡 Tip: Upload a plant photo for visual diagnosis</span>
-            )}
-          </div>
-
-          {rateLimitInfo && rateLimitInfo.cooldownMs > 0 && (
-            <div className="flex items-center gap-1 text-zen-bamboo-600">
-              <Clock className="w-4 h-4" aria-hidden="true" />
-              <span>Wait {Math.ceil(rateLimitInfo.cooldownMs / 1000)}s</span>
-            </div>
+        {/* Helper text */}
+        <div className="text-sm text-gray-500">
+          {validationError ? null : selectedImage ? (
+            <span className="text-zen-moss-600">📷 Image ready for analysis</span>
+          ) : (
+            <span>💡 Tip: Upload a plant photo for visual diagnosis</span>
           )}
         </div>
       </form>
@@ -170,6 +155,3 @@ export default function ChatInput({ onSubmit, isLoading, rateLimitInfo }: ChatIn
     </div>
   )
 }
-
-export { ChatInput }
-

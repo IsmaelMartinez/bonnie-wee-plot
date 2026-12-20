@@ -43,7 +43,7 @@ import { PhysicalBedId, RotationGroup, PhysicalBed, AllotmentItemRef, AllotmentI
 import type { SaveStatus, SyncStatus } from '@/types/storage'
 
 // Import sub-hooks
-import { useAllotmentData } from './allotment/useAllotmentData'
+import { useAllotmentData, type MutateFn } from './allotment/useAllotmentData'
 import { useAllotmentAreas } from './allotment/useAllotmentAreas'
 import { useAllotmentVarieties } from './allotment/useAllotmentVarieties'
 import { useAllotmentPlantings } from './allotment/useAllotmentPlantings'
@@ -178,6 +178,8 @@ export interface UseAllotmentActions {
   getHarvestTotal: (areaId: string) => { quantity: number; unit: string } | null
 
   // Data operations
+  /** Raw Yjs write path for multi-step edits (AI tool calls); prefer the named operations */
+  mutate: MutateFn
   reload: () => void
   flushSave: () => Promise<boolean>  // Force immediate save of pending data, returns true if successful
   flushPush: () => Promise<void>  // Force immediate cloud push, bypassing the push debounce
@@ -335,6 +337,7 @@ export function useAllotment(): UseAllotmentReturn {
   return {
     // State
     data,
+    mutate,
     currentSeason,
     selectedYear,
     selectedBedId,

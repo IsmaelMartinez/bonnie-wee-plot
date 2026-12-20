@@ -16,7 +16,7 @@ The application was deployed to GitHub Pages as a static export, which required 
 
 Migrate from GitHub Pages to Vercel for primary deployment. Vercel provides native Next.js support, built-in analytics (2,500 events/month free), preview deployments for PRs, and serverless function support for the AI advisor API.
 
-GitHub Pages workflow remains available via `workflow_dispatch` for manual rollback if needed.
+The GitHub Pages workflow was kept for manual rollback until 2026-12, when it was deleted along with the static-export code path; Vercel is the only deployment.
 
 ### Security Scanning: CodeQL + Snyk
 
