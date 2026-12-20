@@ -7,13 +7,7 @@ import {
   type ToolCall,
   requiresConfirmation,
 } from '@/lib/ai-tools-schema'
-import { callGemini } from '@/lib/ai/gemini'
-import {
-  FREE_TIER_MONTHLY_QUOTA,
-  incrementUsage,
-  reserveFreeTierRequest,
-  type FreeTierReservation,
-} from '@/lib/supabase/ai-usage'
+import { runFreeTierGemini } from '@/lib/ai/free-tier'
 import { checkRateLimit } from '@/lib/server-rate-limiter'
 
 // Feature flag for AI tools (function calling)
@@ -190,14 +184,6 @@ function buildApiConfig(apiKey: string) {
   return { apiUrl, headers }
 }
 
-/** Fixed client-facing text for a failed Gemini call; detail stays in logs. */
-function geminiClientError(status: number | undefined): string {
-  if (status === 429) {
-    return 'Aitor is busy right now. Please try again in a minute, or add your own OpenAI key in Settings.'
-  }
-  return 'Failed to get response from Aitor. Please try again.'
-}
-
 export async function POST(request: NextRequest) {
   try {
     // Aitor is gated on a signed-in Clerk session. The chat UI is hidden for
@@ -253,7 +239,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse and validate request body with Zod
-    const body = await request.json()
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      // A client-side mistake, not a server fault.
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 })
+    }
     const validationResult = aiAdvisorRequestSchema.safeParse(body)
 
     if (!validationResult.success) {
@@ -326,74 +318,32 @@ Important rules:
 - Only call remove_planting when the user explicitly wants to delete a planting`
     }
     
-    // Gemini server-side path: enforce per-user monthly quota, then call.
+    // Gemini server-side path: per-user monthly quota, then call.
     // Tools and the OpenAI message shape don't apply here.
     if (provider === 'gemini-server') {
-      const supabaseToken = await getToken({ template: 'supabase' })
-      if (!supabaseToken) {
-        return NextResponse.json(
-          { error: 'Free tier requires the "supabase" Clerk JWT template. Add your own OpenAI key in Settings to skip this.' },
-          { status: 500 }
-        )
-      }
-
-      // Spend the request up front (atomic in the database) so parallel
-      // requests cannot all pass at the limit. See reserveFreeTierRequest.
-      let reservation: FreeTierReservation
-      try {
-        reservation = await reserveFreeTierRequest(supabaseToken, userId)
-      } catch (err) {
-        logger.error('AI quota check failed', { error: String(err) })
-        return NextResponse.json(
-          { error: 'Could not check your free-tier quota. Try again in a moment.' },
-          { status: 500 }
-        )
-      }
-      if (!reservation.allowed) {
-        return NextResponse.json(
-          {
-            error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free Aitor requests for this month. Add your own OpenAI key in Settings for unlimited use, or check back next month.`,
-            quotaExceeded: true,
-            usage: reservation.usage,
-          },
-          { status: 429 }
-        )
-      }
-
-      let result: Awaited<ReturnType<typeof callGemini>>
-      try {
-        result = await callGemini({
-          apiKey: process.env.GEMINI_API_KEY!,
+      const outcome = await runFreeTierGemini(
+        { userId, getToken },
+        {
           systemPrompt,
           history: messages.map((m: IncomingMessage) => ({ role: m.role, content: m.content })),
           userMessage: userInputMessage,
           image: image && image.data ? { type: image.type, data: image.data } : undefined,
-        })
-      } catch (err) {
-        // The provider's own message can name the model, project or quota
-        // bucket: keep it in the server log and give the client a fixed one.
-        const status = (err as { status?: number }).status
-        logger.error('Gemini call failed', { error: String(err), status })
-        return NextResponse.json(
-          { error: geminiClientError(status) },
-          { status: status === 429 ? 429 : 502 }
-        )
-      }
-
-      if (reservation.legacy) {
-        // Pre-sql/005 database: count after a successful response, as before.
-        // A failure here must not cost the user an answer they already have.
-        try {
-          await incrementUsage(supabaseToken, userId)
-        } catch (err) {
-          logger.error('AI quota increment failed', { error: String(err) })
-        }
-      }
+        },
+        {
+          bypassHint: 'Add your own OpenAI key in Settings to skip this.',
+          quotaExceeded: (quota) =>
+            `You've used your ${quota} free Aitor requests for this month. Add your own OpenAI key in Settings for unlimited use, or check back next month.`,
+          busy: 'Aitor is busy right now. Please try again in a minute, or add your own OpenAI key in Settings.',
+          failed: 'Failed to get response from Aitor. Please try again.',
+          logLabel: 'AI',
+        },
+      )
+      if (!outcome.ok) return outcome.response
       return NextResponse.json({
         type: 'text',
-        response: result.text,
+        response: outcome.result.text,
         provider: 'gemini',
-        usage: result.usage,
+        usage: outcome.result.usage,
       })
     }
 

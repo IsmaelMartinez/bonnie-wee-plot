@@ -67,6 +67,21 @@ describe('AI Advisor API - Validation & Error Handling', () => {
       expect(data.error).toMatch(/message|required|string/i)
     })
 
+    it('rejects a malformed JSON body with 400', async () => {
+      vi.stubEnv('OPENAI_API_KEY', 'sk-test-valid-key-12345')
+
+      const response = await POST(new NextRequest('http://localhost:3000/api/ai-advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"message": "Hello"',
+      }))
+      const data = await response.json()
+
+      expect(response.status).toBe(400)
+      expect(data.error).toBe('Invalid JSON payload')
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
     it('rejects malformed API tokens', async () => {
       const response = await POST(createRequest(
         { message: 'Hello' },

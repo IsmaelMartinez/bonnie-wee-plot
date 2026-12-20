@@ -1,32 +1,33 @@
 /**
  * AI Tool Executor Service
  *
- * Executes AI tool calls (function calling) against AllotmentData.
+ * Executes AI tool calls (function calling) against the live Yjs store.
  * Tool calls come from OpenAI's function calling API and modify garden data.
  *
- * All operations are immutable - they return new AllotmentData objects.
- * The caller is responsible for persisting the updated data.
+ * Writes mutate the SyncedStore proxy in place, so the caller runs
+ * `executeToolCalls` inside `mutate(store => ...)` (ADR 027): a confirmed
+ * tool call is then one CRDT transaction that merges with concurrent edits
+ * instead of a whole-document reload. Successive calls in a batch read the
+ * writes of the earlier ones.
  *
  * @see docs/research/ai-inventory-management.md
  * @see src/lib/ai-tools-schema.ts
  */
 
 import {
-  AllotmentData,
+  AreaSeason,
   NewPlanting,
   PlantingUpdate,
   Area,
   Planting,
 } from '@/types/unified-allotment'
 import {
-  addPlanting as storageAddPlanting,
-  updatePlanting as storageUpdatePlanting,
-  removePlanting as storageRemovePlanting,
-  getAreaById,
-  getPlantingsForArea,
-  getAllAreas,
-  getAreasByKind,
-} from '@/services/allotment-storage'
+  type AllotmentStoreShape,
+  assignDefined,
+  withoutUndefined,
+} from '@/lib/yjs/allotment-yjs'
+import { generateId } from '@/lib/utils/id'
+import { inferStatusFromDates } from '@/lib/planting-utils'
 import {
   ToolCall,
   ToolResult,
@@ -134,195 +135,152 @@ function normalizePlantId(plantId: string): string {
 }
 
 /**
- * Result of executing a tool call
- */
-export interface ToolExecutionResult {
-  /** Updated allotment data (may be unchanged for read-only operations) */
-  updatedData: AllotmentData
-  /** Result to return to the AI for follow-up response */
-  result: ToolResult
-}
-
-/**
- * Execute a single tool call against allotment data
- *
- * @param toolCall - The tool call from OpenAI
- * @param allotmentData - Current allotment data
- * @param currentYear - The currently selected year
- * @returns Updated data and result for the AI
+ * Execute a single tool call, mutating `store` in place. Call it inside
+ * `mutate(store => ...)` so the write is one Yjs transaction.
  */
 export function executeToolCall(
   toolCall: ToolCall,
-  allotmentData: AllotmentData,
+  store: AllotmentStoreShape,
   currentYear: number
-): ToolExecutionResult {
+): ToolResult {
   const { id, function: func } = toolCall
 
   // Parse and validate arguments
   const parseResult = parseToolCallArgs(func.name, func.arguments)
   if (!parseResult.valid) {
-    return {
-      updatedData: allotmentData,
-      result: {
-        tool_call_id: id,
-        success: false,
-        error: `Invalid arguments: ${parseResult.error}`,
-      },
-    }
+    return failure(id, `Invalid arguments: ${parseResult.error}`)
   }
 
   try {
     switch (func.name) {
       case 'add_planting':
-        return executeAddPlanting(
-          id,
-          parseResult.data as AddPlantingArgs,
-          allotmentData,
-          currentYear
-        )
-
+        return executeAddPlanting(id, parseResult.data as AddPlantingArgs, store, currentYear)
       case 'update_planting':
-        return executeUpdatePlanting(
-          id,
-          parseResult.data as UpdatePlantingArgs,
-          allotmentData,
-          currentYear
-        )
-
+        return executeUpdatePlanting(id, parseResult.data as UpdatePlantingArgs, store, currentYear)
       case 'remove_planting':
-        return executeRemovePlanting(
-          id,
-          parseResult.data as RemovePlantingArgs,
-          allotmentData,
-          currentYear
-        )
-
+        return executeRemovePlanting(id, parseResult.data as RemovePlantingArgs, store, currentYear)
       case 'list_areas':
-        return executeListAreas(
-          id,
-          parseResult.data as ListAreasArgs,
-          allotmentData
-        )
-
+        return executeListAreas(id, parseResult.data as ListAreasArgs, store)
       default:
-        return {
-          updatedData: allotmentData,
-          result: {
-            tool_call_id: id,
-            success: false,
-            error: `Unknown function: ${func.name}`,
-          },
-        }
+        return failure(id, `Unknown function: ${func.name}`)
     }
   } catch (error) {
-    return {
-      updatedData: allotmentData,
-      result: {
-        tool_call_id: id,
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
-      },
-    }
+    return failure(id, error instanceof Error ? error.message : 'Unknown error occurred')
   }
 }
 
 /**
- * Execute multiple tool calls in sequence
- *
- * Each call receives the updated data from the previous call,
- * ensuring changes accumulate correctly.
+ * Execute multiple tool calls in sequence against the same store, so each
+ * call sees the writes of the previous ones.
  */
 export function executeToolCalls(
   toolCalls: ToolCall[],
-  allotmentData: AllotmentData,
+  store: AllotmentStoreShape,
   currentYear: number
-): { updatedData: AllotmentData; results: ToolResult[] } {
-  let currentData = allotmentData
-  const results: ToolResult[] = []
-
-  for (const toolCall of toolCalls) {
-    const { updatedData, result } = executeToolCall(
-      toolCall,
-      currentData,
-      currentYear
-    )
-    currentData = updatedData
-    results.push(result)
-
-  }
-
-  return { updatedData: currentData, results }
+): ToolResult[] {
+  return toolCalls.map(toolCall => executeToolCall(toolCall, store, currentYear))
 }
 
 // ============ INDIVIDUAL OPERATION HANDLERS ============
 
+function failure(toolCallId: string, error: string): ToolResult {
+  return { tool_call_id: toolCallId, success: false, error }
+}
+
+function success(toolCallId: string, result: Record<string, unknown>): ToolResult {
+  return { tool_call_id: toolCallId, success: true, result }
+}
+
+function activeAreas(store: AllotmentStoreShape): Area[] {
+  return store.areas.filter(a => !a.isArchived)
+}
+
+/** Resolve an area by id, short id or name (case-insensitive), ignoring archived areas. */
+function findArea(store: AllotmentStoreShape, idOrName: string): Area | undefined {
+  const areas = activeAreas(store)
+  const lowerInput = idOrName.toLowerCase().trim()
+  return (
+    areas.find(a => a.id === idOrName) ??
+    areas.find(a => a.shortId?.toLowerCase().trim() === lowerInput) ??
+    areas.find(a => a.name.toLowerCase().trim() === lowerInput)
+  )
+}
+
+function plantableAreaNames(store: AllotmentStoreShape): string[] {
+  return activeAreas(store).filter(a => a.canHavePlantings).map(a => a.name)
+}
+
+function areaNotFound(toolCallId: string, store: AllotmentStoreShape, areaId: string, hint: string): ToolResult {
+  const names = plantableAreaNames(store)
+  const moreText = names.length > 5 ? ` and ${names.length - 5} more` : ''
+  return failure(
+    toolCallId,
+    buildErrorWithSuggestion(
+      `Area '${areaId}' not found.`,
+      `Available beds: ${names.slice(0, 5).join(', ')}${moreText}. ${hint}`
+    )
+  )
+}
+
+function getAreaSeason(store: AllotmentStoreShape, year: number, areaId: string): AreaSeason | undefined {
+  return store.seasons.find(s => s.year === year)?.areas.find(a => a.areaId === areaId)
+}
+
+function plantingNotFound(
+  toolCallId: string,
+  plantings: Planting[],
+  plantId: string,
+  areaName: string,
+  year: number,
+  emptyHint: string
+): ToolResult {
+  const plantList = plantings.map(p => getVegetableById(p.plantId)?.name || p.plantId).join(', ')
+  return failure(
+    toolCallId,
+    buildErrorWithSuggestion(
+      `No '${plantId}' found in ${areaName} for ${year}.`,
+      plantList ? `Plants in this bed: ${plantList}. Did you mean one of these?` : emptyHint
+    )
+  )
+}
+
 function executeAddPlanting(
   toolCallId: string,
   args: AddPlantingArgs,
-  data: AllotmentData,
+  store: AllotmentStoreShape,
   year: number
-): ToolExecutionResult {
-  // Validate area exists
-  const area = getAreaById(data, args.areaId)
+): ToolResult {
+  const area = findArea(store, args.areaId)
   if (!area) {
-    const availableAreas = getAllAreas(data).filter(a => a.canHavePlantings && !a.isArchived)
-    const areaList = availableAreas.slice(0, 5).map(a => a.name).join(', ')
-    const moreText = availableAreas.length > 5 ? ` and ${availableAreas.length - 5} more` : ''
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `Area '${args.areaId}' not found.`,
-          `Available beds: ${areaList}${moreText}. Try asking "which beds do I have?" to see all options.`
-        ),
-      },
-    }
+    return areaNotFound(toolCallId, store, args.areaId, 'Try asking "which beds do I have?" to see all options.')
   }
 
-  // Check if area can have plantings
   if (!area.canHavePlantings) {
-    const plantableBeds = getAllAreas(data).filter(a => a.canHavePlantings && !a.isArchived)
-    const bedSuggestions = plantableBeds.slice(0, 3).map(a => a.name).join(', ')
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `Area '${area.name}' is marked as infrastructure and cannot have plantings.`,
-          `Try adding to a bed instead: ${bedSuggestions}`
-        ),
-      },
-    }
+    return failure(
+      toolCallId,
+      buildErrorWithSuggestion(
+        `Area '${area.name}' is marked as infrastructure and cannot have plantings.`,
+        `Try adding to a bed instead: ${plantableAreaNames(store).slice(0, 3).join(', ')}`
+      )
+    )
   }
 
-  // Try to find the plant, handling common variations
-  let plant = getVegetableById(args.plantId)
-
-  // Try normalizing the plant ID if not found (handle plurals, case)
-  if (!plant) {
-    const normalized = normalizePlantId(args.plantId)
-    plant = getVegetableById(normalized)
-  }
-
+  // Try to find the plant, handling common variations (plurals, case)
+  const plant = getVegetableById(args.plantId) ?? getVegetableById(normalizePlantId(args.plantId))
   if (!plant) {
     const suggestions = suggestSimilarPlants(args.plantId)
     const suggestionText = suggestions.length > 0
       ? `Did you mean: ${suggestions.join(', ')}?`
       : 'Check the spelling or try a more common name.'
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `Plant '${args.plantId}' not found in the database.`,
-          suggestionText
-        ),
-      },
-    }
+    return failure(
+      toolCallId,
+      buildErrorWithSuggestion(`Plant '${args.plantId}' not found in the database.`, suggestionText)
+    )
+  }
+
+  const season = store.seasons.find(s => s.year === year)
+  if (!season) {
+    return failure(toolCallId, `There is no ${year} season in your garden records yet.`)
   }
 
   // Create the new planting (use the actual plant ID from database, not user input)
@@ -335,242 +293,137 @@ function executeAddPlanting(
     notes: args.notes,
     status: args.sowDate ? 'active' : 'planned',
   }
-
-  // Calculate and populate expected harvest dates
   if (args.sowDate) {
     newPlanting = populateExpectedHarvest(newPlanting, plant)
   }
 
   // Use area.id (not args.areaId) since args.areaId might be a name
-  const updatedData = storageAddPlanting(data, year, area.id, newPlanting)
-
-  const displayName = args.varietyName
-    ? `${args.varietyName} (${plant.name})`
-    : plant.name
-
-  return {
-    updatedData,
-    result: {
-      tool_call_id: toolCallId,
-      success: true,
-      result: {
-        message: `Added ${displayName} to ${area.name}${args.sowDate ? ` with sowing date ${args.sowDate}` : ''}`,
-        areaId: area.id, // Use resolved ID, not input
-        areaName: area.name,
-        plantId: plant.id, // Use the actual ID from database, not the user input
-        plantName: plant.name,
-        varietyName: args.varietyName,
-        sowDate: args.sowDate,
-      },
-    },
+  if (!season.areas.some(a => a.areaId === area.id)) {
+    season.areas.push(withoutUndefined<AreaSeason>({ areaId: area.id, plantings: [] }))
   }
+  getAreaSeason(store, year, area.id)!.plantings.push(
+    withoutUndefined<Planting>({ ...newPlanting, id: generateId('planting') })
+  )
+  season.updatedAt = new Date().toISOString()
+
+  const displayName = args.varietyName ? `${args.varietyName} (${plant.name})` : plant.name
+  return success(toolCallId, {
+    message: `Added ${displayName} to ${area.name}${args.sowDate ? ` with sowing date ${args.sowDate}` : ''}`,
+    areaId: area.id,
+    areaName: area.name,
+    plantId: plant.id,
+    plantName: plant.name,
+    varietyName: args.varietyName,
+    sowDate: args.sowDate,
+  })
 }
 
 function executeUpdatePlanting(
   toolCallId: string,
   args: UpdatePlantingArgs,
-  data: AllotmentData,
+  store: AllotmentStoreShape,
   year: number
-): ToolExecutionResult {
-  // Validate area exists
-  const area = getAreaById(data, args.areaId)
+): ToolResult {
+  const area = findArea(store, args.areaId)
   if (!area) {
-    const availableAreas = getAllAreas(data).filter(a => a.canHavePlantings && !a.isArchived)
-    const areaList = availableAreas.slice(0, 5).map(a => a.name).join(', ')
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `Area '${args.areaId}' not found.`,
-          `Available beds: ${areaList}. Try asking "what's planted in Bed A?" to see your plantings.`
-        ),
-      },
-    }
+    return areaNotFound(toolCallId, store, args.areaId, `Try asking "what's planted in Bed A?" to see your plantings.`)
   }
 
-  // Find the planting to update (use area.id since args.areaId might be a name)
-  const plantings = getPlantingsForArea(data, year, area.id)
+  const plantings = getAreaSeason(store, year, area.id)?.plantings ?? []
   const planting = findPlantingByPlantId(plantings, args.plantId)
-
   if (!planting) {
-    const availablePlants = plantings.map(p => {
-      const veg = getVegetableById(p.plantId)
-      return veg?.name || p.plantId
-    })
-    const plantList = availablePlants.length > 0
-      ? availablePlants.join(', ')
-      : null
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `No '${args.plantId}' found in ${area.name} for ${year}.`,
-          plantList
-            ? `Plants in this bed: ${plantList}. Did you mean one of these?`
-            : `This bed is empty for ${year}. Try adding a plant first, or check a different year.`
-        ),
-      },
-    }
+    return plantingNotFound(
+      toolCallId, plantings, args.plantId, area.name, year,
+      `This bed is empty for ${year}. Try adding a plant first, or check a different year.`
+    )
   }
 
-  // Build the update object
-  const updates: PlantingUpdate = {}
-  if (args.updates.varietyName !== undefined) updates.varietyName = args.updates.varietyName
-  if (args.updates.sowDate !== undefined) updates.sowDate = args.updates.sowDate
-  if (args.updates.sowMethod !== undefined) updates.sowMethod = args.updates.sowMethod
-  if (args.updates.transplantDate !== undefined) updates.transplantDate = args.updates.transplantDate
-  if (args.updates.actualHarvestStart !== undefined) updates.actualHarvestStart = args.updates.actualHarvestStart
-  if (args.updates.actualHarvestEnd !== undefined) updates.actualHarvestEnd = args.updates.actualHarvestEnd
-  if (args.updates.success !== undefined) updates.success = args.updates.success
-  if (args.updates.notes !== undefined) updates.notes = args.updates.notes
-  if (args.updates.quantity !== undefined) updates.quantity = args.updates.quantity
-  if (args.updates.status !== undefined) updates.status = args.updates.status
+  const updates: PlantingUpdate = withoutUndefined({
+    varietyName: args.updates.varietyName,
+    sowDate: args.updates.sowDate,
+    sowMethod: args.updates.sowMethod,
+    transplantDate: args.updates.transplantDate,
+    actualHarvestStart: args.updates.actualHarvestStart,
+    actualHarvestEnd: args.updates.actualHarvestEnd,
+    success: args.updates.success,
+    notes: args.updates.notes,
+    quantity: args.updates.quantity,
+    status: args.updates.status,
+  })
 
-  // Use area.id (not args.areaId) since args.areaId might be a name
-  const updatedData = storageUpdatePlanting(
-    data,
-    year,
-    area.id,
-    planting.id,
-    updates
-  )
-
-  const plant = getVegetableById(args.plantId)
-  const plantName = plant?.name || args.plantId
-
-  return {
-    updatedData,
-    result: {
-      tool_call_id: toolCallId,
-      success: true,
-      result: {
-        message: `Updated ${plantName} in ${area.name}`,
-        areaId: area.id, // Use resolved ID, not input
-        areaName: area.name,
-        plantingId: planting.id,
-        updates: args.updates,
-      },
-    },
+  // Same status inference as useAllotmentPlantings.updatePlanting.
+  const datesChanged = 'sowDate' in updates || 'transplantDate' in updates || 'actualHarvestEnd' in updates
+  assignDefined(planting, updates)
+  if (datesChanged && !('status' in updates) && planting.status !== 'removed') {
+    planting.status = inferStatusFromDates(planting)
   }
+  store.seasons.find(s => s.year === year)!.updatedAt = new Date().toISOString()
+
+  const plantName = getVegetableById(args.plantId)?.name || args.plantId
+  return success(toolCallId, {
+    message: `Updated ${plantName} in ${area.name}`,
+    areaId: area.id,
+    areaName: area.name,
+    plantingId: planting.id,
+    updates: args.updates,
+  })
 }
 
 function executeRemovePlanting(
   toolCallId: string,
   args: RemovePlantingArgs,
-  data: AllotmentData,
+  store: AllotmentStoreShape,
   year: number
-): ToolExecutionResult {
-  // Validate area exists
-  const area = getAreaById(data, args.areaId)
+): ToolResult {
+  const area = findArea(store, args.areaId)
   if (!area) {
-    const availableAreas = getAllAreas(data).filter(a => a.canHavePlantings && !a.isArchived)
-    const areaList = availableAreas.slice(0, 5).map(a => a.name).join(', ')
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `Area '${args.areaId}' not found.`,
-          `Available beds: ${areaList}. Try asking "what's in my beds?" to see your current plantings.`
-        ),
-      },
-    }
+    return areaNotFound(toolCallId, store, args.areaId, `Try asking "what's in my beds?" to see your current plantings.`)
   }
 
-  // Find the planting to remove (use area.id since args.areaId might be a name)
-  const plantings = getPlantingsForArea(data, year, area.id)
+  const plantings = getAreaSeason(store, year, area.id)?.plantings ?? []
   const planting = findPlantingByPlantId(plantings, args.plantId)
-
   if (!planting) {
-    const availablePlants = plantings.map(p => {
-      const veg = getVegetableById(p.plantId)
-      return veg?.name || p.plantId
-    })
-    const plantList = availablePlants.length > 0
-      ? availablePlants.join(', ')
-      : null
-    return {
-      updatedData: data,
-      result: {
-        tool_call_id: toolCallId,
-        success: false,
-        error: buildErrorWithSuggestion(
-          `No '${args.plantId}' found in ${area.name} for ${year}.`,
-          plantList
-            ? `Plants in this bed: ${plantList}. Did you mean one of these?`
-            : `This bed is empty for ${year}. Nothing to remove.`
-        ),
-      },
-    }
+    return plantingNotFound(
+      toolCallId, plantings, args.plantId, area.name, year,
+      `This bed is empty for ${year}. Nothing to remove.`
+    )
   }
 
-  // Use area.id (not args.areaId) since args.areaId might be a name
-  const updatedData = storageRemovePlanting(
-    data,
-    year,
-    area.id,
-    planting.id
-  )
+  const plantingId = planting.id
+  plantings.splice(plantings.findIndex(p => p.id === plantingId), 1)
+  store.seasons.find(s => s.year === year)!.updatedAt = new Date().toISOString()
 
-  const plant = getVegetableById(args.plantId)
-  const plantName = plant?.name || args.plantId
-
-  return {
-    updatedData,
-    result: {
-      tool_call_id: toolCallId,
-      success: true,
-      result: {
-        message: `Removed ${plantName} from ${area.name}`,
-        areaId: area.id, // Use resolved ID, not input
-        areaName: area.name,
-        plantingId: planting.id,
-      },
-    },
-  }
+  const plantName = getVegetableById(args.plantId)?.name || args.plantId
+  return success(toolCallId, {
+    message: `Removed ${plantName} from ${area.name}`,
+    areaId: area.id,
+    areaName: area.name,
+    plantingId,
+  })
 }
 
 function executeListAreas(
   toolCallId: string,
   args: ListAreasArgs,
-  data: AllotmentData
-): ToolExecutionResult {
-  // Get areas, optionally filtered by kind
-  const areas = args.kind
-    ? getAreasByKind(data, args.kind)
-    : getAllAreas(data)
+  store: AllotmentStoreShape
+): ToolResult {
+  const areas = activeAreas(store)
+    .filter(a => !args.kind || a.kind === args.kind)
+    .map(area => ({
+      id: area.id,
+      name: area.name,
+      kind: area.kind,
+      canHavePlantings: area.canHavePlantings,
+      description: area.description,
+    }))
 
-  // Filter to only active (non-archived) areas
-  const activeAreas = areas.filter(a => !a.isArchived)
-
-  // Format for AI response
-  const formattedAreas = activeAreas.map((area: Area) => ({
-    id: area.id,
-    name: area.name,
-    kind: area.kind,
-    canHavePlantings: area.canHavePlantings,
-    description: area.description,
-  }))
-
-  return {
-    updatedData: data, // No changes for list operation
-    result: {
-      tool_call_id: toolCallId,
-      success: true,
-      result: {
-        message: args.kind
-          ? `Found ${formattedAreas.length} ${args.kind} areas`
-          : `Found ${formattedAreas.length} areas total`,
-        areas: formattedAreas,
-        count: formattedAreas.length,
-      },
-    },
-  }
+  return success(toolCallId, {
+    message: args.kind
+      ? `Found ${areas.length} ${args.kind} areas`
+      : `Found ${areas.length} areas total`,
+    areas,
+    count: areas.length,
+  })
 }
 
 // ============ HELPER FUNCTIONS ============

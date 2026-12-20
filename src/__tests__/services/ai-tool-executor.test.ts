@@ -1,11 +1,38 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  executeToolCall,
-  executeToolCalls,
+  executeToolCall as executeOnStore,
+  executeToolCalls as executeAllOnStore,
   formatResultsForAI,
 } from '@/services/ai-tool-executor'
+import { createAllotmentDoc, hydrateFromJson, serializeToJson } from '@/lib/yjs/allotment-yjs'
 import type { AllotmentData } from '@/types/unified-allotment'
-import type { ToolCall } from '@/lib/ai-tools-schema'
+import type { ToolCall, ToolResult } from '@/lib/ai-tools-schema'
+
+// The executor mutates the live Yjs store; these helpers run it against a
+// store hydrated from `data` inside one transaction (as `mutate` does) and
+// hand back the serialized result.
+function withStore<R>(data: AllotmentData, fn: (store: ReturnType<typeof createAllotmentDoc>['store']) => R) {
+  const { store, doc } = createAllotmentDoc()
+  hydrateFromJson(store, data)
+  let ret!: R
+  doc.transact(() => { ret = fn(store) })
+  return { updatedData: serializeToJson(store), ret }
+}
+
+/** `data` as it reads back from a freshly hydrated store, for no-change assertions. */
+function snapshot(data: AllotmentData): AllotmentData {
+  return withStore(data, () => undefined).updatedData
+}
+
+function executeToolCall(toolCall: ToolCall, data: AllotmentData, year: number): { updatedData: AllotmentData; result: ToolResult } {
+  const { updatedData, ret } = withStore(data, store => executeOnStore(toolCall, store, year))
+  return { updatedData, result: ret }
+}
+
+function executeToolCalls(toolCalls: ToolCall[], data: AllotmentData, year: number): { updatedData: AllotmentData; results: ToolResult[] } {
+  const { updatedData, ret } = withStore(data, store => executeAllOnStore(toolCalls, store, year))
+  return { updatedData, results: ret }
+}
 
 // Mock allotment data for testing
 function createMockAllotmentData(): AllotmentData {
@@ -126,7 +153,7 @@ describe('executeToolCall', () => {
       expect(result.success).toBe(false)
       expect(result.error).toContain('not found')
       // Data should be unchanged
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
 
     it('should reject planting to area that cannot have plantings', () => {
@@ -139,7 +166,7 @@ describe('executeToolCall', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toContain('cannot have plantings')
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
 
     it('should reject invalid plant ID', () => {
@@ -152,7 +179,7 @@ describe('executeToolCall', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toContain('not found in the database')
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
 
     it('should set status to active when sowDate is provided', () => {
@@ -241,7 +268,7 @@ describe('executeToolCall', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toMatch(/not found|No .*carrot/i)
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
 
     it('should reject update for non-existent area', () => {
@@ -282,7 +309,7 @@ describe('executeToolCall', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toMatch(/not found|No .*tomato|empty/i)
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
   })
 
@@ -296,7 +323,7 @@ describe('executeToolCall', () => {
       const areas = (result.result as { areas: unknown[] }).areas
       expect(areas).toHaveLength(3)
       // Data should be unchanged
-      expect(updatedData).toEqual(mockData)
+      expect(updatedData).toEqual(snapshot(mockData))
     })
 
     it('should filter areas by kind', () => {

@@ -45,7 +45,7 @@ npx playwright test tests/homepage.spec.ts
 
 ### Data Model
 
-The app uses a unified data model held in a Yjs document persisted to IndexedDB (`bwp-allotment-yjs`, see the Yjs Storage Engine section); the legacy localStorage key `allotment-unified-data` is only the first-run seed and the hand-off for flows that write JSON there and then re-hydrate the doc (backup restore, Clear Local Data, cloud-history restore and AI tool execution call `reload()`; file import and receive clear the Yjs IndexedDB and then reload or redirect so the next mount re-seeds). The core types are defined in `src/types/unified-allotment.ts`:
+The app uses a unified data model held in a Yjs document persisted to IndexedDB (`bwp-allotment-yjs`, see the Yjs Storage Engine section); the legacy localStorage key `allotment-unified-data` is only the first-run seed and the hand-off for flows that write JSON there and then re-hydrate the doc (backup restore, Clear Local Data and cloud-history restore call `reload()`; file import and receive clear the Yjs IndexedDB and then reload or redirect so the next mount re-seeds). The core types are defined in `src/types/unified-allotment.ts`:
 
 `AllotmentData` is the root structure containing:
 - `meta` - allotment name, location, timestamps
@@ -83,7 +83,7 @@ Query functions in `src/lib/variety-queries.ts`:
 ### Storage Service
 
 `src/services/allotment-storage.ts` is a barrel file re-exporting from focused modules:
-- `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore or AI tool execution writes that key (file import and receive instead clear the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
+- `storage-core.ts` — read/write of the legacy `allotment-unified-data` localStorage blob and `initializeStorage()`, which `useYjsDoc` uses to seed the doc on first run and `reload()` uses to re-hydrate after a restore writes that key (file import and receive instead clear the Yjs IndexedDB so the next mount re-seeds from it). It is not the live store
 - `storage-validation.ts` — schema validation and data repair
 - `storage-migrations.ts` — schema migrations (current version: 23, minimum supported: 16), backup/restore, legacy migration
 - `season-operations.ts` — season CRUD and year management
@@ -203,7 +203,7 @@ Aitor is opt-in per user. `AitorAuthGate` (`src/components/ai-advisor/AitorAuthG
 
 `src/services/ai-tool-executor.ts` handles AI-initiated data modifications:
 - Executes tool calls from AI responses (add_planting, update_planting, remove_planting, list_areas)
-- Requires user confirmation via `ToolCallConfirmation` component before execution (applied in `AitorChatModal` via `saveAllotmentData`, i.e. the legacy localStorage key)
+- Requires user confirmation via `ToolCallConfirmation` component before execution; `AitorChatModal` then runs `executeToolCalls` inside `mutate(fn)` (exposed by `useAllotment`), so the change is one CRDT transaction on the live Yjs doc
 - Supports area name resolution (e.g., "Bed A" instead of internal IDs)
 - Tool schema defined in `src/lib/ai-tools-schema.ts`
 
