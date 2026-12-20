@@ -1,7 +1,7 @@
 /**
  * Season Operations
  *
- * CRUD operations for seasons/years within AllotmentData.
+ * Season lookups and the year-rollover helper used when seeding the doc.
  */
 
 import {
@@ -28,13 +28,6 @@ export function getAvailableYears(data: AllotmentData): number[] {
  */
 export function getSeasonByYear(data: AllotmentData, year: number): SeasonRecord | undefined {
   return data.seasons.find(s => s.year === year)
-}
-
-/**
- * Get the current season
- */
-export function getCurrentSeason(data: AllotmentData): SeasonRecord | undefined {
-  return getSeasonByYear(data, data.currentYear)
 }
 
 /**
@@ -67,7 +60,7 @@ export function ensureCurrentYearSeason(data: AllotmentData, targetYear: number)
  * Automatically rotates beds based on previous year's rotation groups
  * v10: Creates AreaSeason for all areas
  */
-export function addSeason(data: AllotmentData, input: NewSeasonInput): AllotmentData {
+function addSeason(data: AllotmentData, input: NewSeasonInput): AllotmentData {
   const now = new Date().toISOString()
 
   // Find previous year's season for auto-rotation and position copying
@@ -121,61 +114,5 @@ export function addSeason(data: AllotmentData, input: NewSeasonInput): Allotment
     ...data,
     seasons: [...data.seasons, newSeason],
     currentYear: input.year, // Switch to the new season
-  }
-}
-
-/**
- * Remove a season by year
- * Cannot remove if it's the only season
- */
-export function removeSeason(data: AllotmentData, year: number): AllotmentData {
-  // Don't allow removing the last season
-  if (data.seasons.length <= 1) {
-    return data
-  }
-
-  // Use Number() to handle potential string/number type mismatch from JSON import
-  const yearNum = Number(year)
-  const filteredSeasons = data.seasons.filter(s => Number(s.year) !== yearNum)
-
-  // If we removed the current year, switch to the most recent remaining year
-  let newCurrentYear = data.currentYear
-  if (Number(data.currentYear) === yearNum) {
-    const years = filteredSeasons.map(s => Number(s.year)).sort((a, b) => b - a)
-    newCurrentYear = years[0]
-  }
-
-  return {
-    ...data,
-    seasons: filteredSeasons,
-    currentYear: newCurrentYear,
-  }
-}
-
-/**
- * Update a season's metadata (notes, status)
- */
-export function updateSeason(
-  data: AllotmentData,
-  year: number,
-  updates: Partial<Pick<SeasonRecord, 'notes' | 'status'>>
-): AllotmentData {
-  return {
-    ...data,
-    seasons: data.seasons.map(s =>
-      s.year === year
-        ? { ...s, ...updates, updatedAt: new Date().toISOString() }
-        : s
-    ),
-  }
-}
-
-/**
- * Set the current year
- */
-export function setCurrentYear(data: AllotmentData, year: number): AllotmentData {
-  return {
-    ...data,
-    currentYear: year,
   }
 }

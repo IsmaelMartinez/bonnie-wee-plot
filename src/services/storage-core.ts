@@ -12,11 +12,27 @@ import {
   CURRENT_SCHEMA_VERSION,
 } from '@/types/unified-allotment'
 import { isLocalStorageAvailable, getStorageUnavailableMessage } from '@/lib/storage-detection'
-import { isQuotaExceededError } from '@/lib/storage-ops'
 import { logger } from '@/lib/logger'
 import { validateAllotmentData, attemptDataRepair } from './storage-validation'
 import { migrateSchema, migrateFromLegacyData, MINIMUM_SUPPORTED_VERSION } from './storage-migrations'
 import { ensureCurrentYearSeason } from './season-operations'
+
+/**
+ * Check if an error is a localStorage quota exceeded error
+ */
+function isQuotaExceededError(error: unknown): boolean {
+  if (error instanceof DOMException) {
+    // Most browsers
+    if (error.code === 22 || error.name === 'QuotaExceededError') {
+      return true
+    }
+    // Firefox
+    if (error.code === 1014 || error.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+      return true
+    }
+  }
+  return false
+}
 
 /**
  * Calculate approximate size of data in bytes
@@ -143,8 +159,8 @@ export function saveAllotmentData(data: AllotmentData): StorageResult<void> {
 
   try {
     // Persist exactly what was passed in. Mutations that represent a real
-    // user content change set `meta.updatedAt` themselves (see area-mutations
-    // and planting-operations). Bumping the timestamp here on every save
+    // user content change set `meta.updatedAt` themselves (in the domain
+    // hooks' `mutate` callbacks). Bumping the timestamp here on every save
     // would also bump it for load-time side effects (schema migrations,
     // validation/repair, currentYear auto-update), which fooled LWW sync
     // into thinking local was newer than the cloud and silently overwrote

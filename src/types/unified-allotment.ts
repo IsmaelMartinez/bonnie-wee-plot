@@ -563,22 +563,6 @@ export type NewAreaNote = Omit<AreaNote, 'id' | 'createdAt' | 'updatedAt'>
  */
 export type AreaNoteUpdate = Partial<Omit<AreaNote, 'id' | 'createdAt'>>
 
-// ============ UNIFIED ITEM SELECTION TYPES ============
-
-/**
- * Type discriminator for allotment items (for UI selection)
- * In v10, all items are Areas but we keep this for backward compatibility
- */
-export type AllotmentItemType = 'area'
-
-/**
- * Reference to any item in the allotment (for selection)
- */
-export interface AllotmentItemRef {
-  type: AllotmentItemType
-  id: string
-}
-
 // ============ EXPORT SCHEMA ============
 
 /**

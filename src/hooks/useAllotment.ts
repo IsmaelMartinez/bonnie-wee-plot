@@ -39,7 +39,7 @@ import {
   // v14 grid position
   GridPosition,
 } from '@/types/unified-allotment'
-import { PhysicalBedId, RotationGroup, PhysicalBed, AllotmentItemRef, AllotmentItemType, PermanentPlanting, InfrastructureItem } from '@/types/garden-planner'
+import { PhysicalBedId, RotationGroup, AllotmentItemRef, AllotmentItemType } from '@/types/garden-planner'
 import type { SaveStatus, SyncStatus } from '@/types/storage'
 
 // Import sub-hooks
@@ -81,12 +81,9 @@ export interface UseAllotmentActions {
   // Unified item selection
   selectItem: (ref: AllotmentItemRef | null) => void
   getSelectedItemType: () => AllotmentItemType | null
-  getPermanentPlanting: (id: string) => PermanentPlanting | undefined
-  getInfrastructureItem: (id: string) => InfrastructureItem | undefined
 
   // Bed selection (legacy - prefer selectItem for new code)
   selectBed: (bedId: string | null) => void
-  getBed: (bedId: string) => PhysicalBed | undefined
 
   // Planting CRUD (v10: works with any area)
   addPlanting: (areaId: string, planting: NewPlanting) => void
@@ -233,9 +230,6 @@ export function useAllotment(): UseAllotmentReturn {
     selectItem,
     selectBed,
     getSelectedItemType,
-    getPermanentPlanting,
-    getInfrastructureItem,
-    getBed,
     getArea,
     getAreasByKind,
     getAllAreas,
@@ -358,12 +352,9 @@ export function useAllotment(): UseAllotmentReturn {
     // Unified item selection
     selectItem,
     getSelectedItemType,
-    getPermanentPlanting,
-    getInfrastructureItem,
 
     // Legacy bed selection
     selectBed,
-    getBed,
 
     // Planting CRUD
     addPlanting,
