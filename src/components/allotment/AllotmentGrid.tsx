@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import ReactGridLayout from 'react-grid-layout'
+import { absoluteStrategy, noCompactor } from 'react-grid-layout/core'
 import { Lock, Unlock, Move, Plus, GripVertical } from 'lucide-react'
 import {
   DEFAULT_GRID_LAYOUT,
@@ -64,7 +65,7 @@ function configToLayout(config: GridItemConfig[], isEditing: boolean): LayoutIte
 
 // Merge saved layout positions with default config (preserves styling/labels)
 function mergeLayoutWithConfig(
-  savedLayout: LayoutItem[],
+  savedLayout: readonly LayoutItem[],
   defaultConfig: GridItemConfig[]
 ): GridItemConfig[] {
   return defaultConfig.map(item => {
@@ -193,7 +194,7 @@ export default function AllotmentGrid({ onItemSelect, selectedItemRef, getPlanti
   }, [isEditing, onEditingChange])
 
   // Handle layout change (v14: calls onPositionChange callback instead of localStorage)
-  const handleLayoutChange = useCallback((newLayout: LayoutItem[]) => {
+  const handleLayoutChange = useCallback((newLayout: readonly LayoutItem[]) => {
     if (!isEditing) return
 
     const merged = mergeLayoutWithConfig(newLayout, items)
@@ -448,29 +449,23 @@ export default function AllotmentGrid({ onItemSelect, selectedItemRef, getPlanti
         <div className="text-center text-gray-500 text-xs font-bold mb-1" aria-hidden="true">NORTH</div>
 
         <ReactGridLayout
-          {...({
-            className: "layout",
-            layout: configToLayout(items, isEditing),
-            cols: cols,
-            rowHeight: 50,
-            // Guard against a negative width before the first client-side
-            // measurement completes (ReactGridLayout mishandles negative widths).
-            width: Math.max(0, gridPixelWidth - 16),
-            margin: [6, 6],
-            containerPadding: [0, 0],
-            // handleLayoutChange is memoized and does not mutate the layout,
-            // so pass it directly rather than allocating a new closure per render.
-            onLayoutChange: handleLayoutChange,
-            isDraggable: isEditing,
-            isResizable: isEditing,
-            // Restrict dragging to an explicit handle so touches that aren't on
-            // the handle scroll the page/grid rather than accidentally moving an
-            // area. When not editing, dragging is disabled entirely.
-            draggableHandle: isEditing ? `.${DRAG_HANDLE_CLASS}` : undefined,
-            compactType: null,
-            preventCollision: false,
-            useCSSTransforms: false,
-          } as unknown as React.ComponentProps<typeof ReactGridLayout>)}
+          className="layout"
+          layout={configToLayout(items, isEditing)}
+          // Guard against a negative width before the first client-side
+          // measurement completes (the grid mishandles negative widths).
+          width={Math.max(0, gridPixelWidth - 16)}
+          gridConfig={{ cols, rowHeight: 50, margin: [6, 6], containerPadding: [0, 0] }}
+          // Restrict dragging to an explicit handle so touches that aren't on
+          // the handle scroll the page/grid rather than accidentally moving an
+          // area. When not editing, dragging is disabled entirely.
+          dragConfig={{ enabled: isEditing, handle: isEditing ? `.${DRAG_HANDLE_CLASS}` : undefined }}
+          resizeConfig={{ enabled: isEditing }}
+          // Areas stay exactly where the user puts them: no compaction.
+          compactor={noCompactor}
+          positionStrategy={absoluteStrategy}
+          // handleLayoutChange is memoized and does not mutate the layout,
+          // so pass it directly rather than allocating a new closure per render.
+          onLayoutChange={handleLayoutChange}
         >
           {items.map((item, index) => {
             // Get plantings - use item.i for areas mode, item.bedId for legacy
