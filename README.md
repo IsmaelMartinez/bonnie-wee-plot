@@ -4,7 +4,7 @@
 
 Welcome to your personal digital garden assistant, specifically tuned for those brave souls who garden where horizontal rain is a lifestyle choice. Plan your plot, get AI-powered advice, and learn proven techniques for growing in Scotland's "interesting" climate—all in one place.
 
-**Try it now:** [Bonnie Wee Plot](https://bonnie-wee-plot.vercel.app) (primary) | [GitHub Pages mirror](https://ismaelmartinez.github.io/bonnie-wee-plot) (static fallback)
+**Try it now:** [Bonnie Wee Plot](https://bonnie-wee-plot.vercel.app) (primary)
 
 ## 🤖 AI-Generated Code Disclaimer
 
@@ -99,15 +99,13 @@ src/
 │   ├── this-month/             # Seasonal calendar and tasks
 │   ├── plants/                 # Plant guide index and detail pages
 │   ├── settings/               # App settings, data management, tours
-│   ├── receive/                # QR/code data import flow
 │   ├── sign-in/ & sign-up/     # Clerk authentication pages
-│   └── api/                    # API routes (ai-advisor, share, health, account)
+│   └── api/                    # API routes (ai-advisor, health, account)
 ├── components/
 │   ├── dashboard/              # Today Dashboard components
 │   ├── allotment/              # Allotment planner components
 │   ├── ai-advisor/             # Chat interface components
 │   ├── seeds/                  # Seed management components
-│   ├── share/                  # Data sharing UI
 │   ├── onboarding/             # Onboarding wizard and tours
 │   └── ui/                     # Shared UI components
 ├── lib/
@@ -154,9 +152,6 @@ Your personal garden guru that never sleeps, judges, or asks for payment in home
 
 ### Settings (`/settings`)
 Manage app settings, export/import your data, and control guided tours. If signed in, you can also manage your account and cloud sync.
-
-### Data Receiver (`/receive`)
-Import allotment data from another device by scanning a QR code or entering a 6-character share code.
 
 ### Authentication (`/sign-in`, `/sign-up`)
 Sign in or create an account to enable cloud sync for your garden data across multiple devices.

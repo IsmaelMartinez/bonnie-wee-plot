@@ -1,10 +1,10 @@
 # ADR 024: Data Sharing Architecture
 
 Date: 2026-01-29
-Status: Accepted
-Updated: 2026-01-30
+Status: Superseded (share/receive flow removed 2026-12, WP-06)
+Updated: 2026-12-20
 
-Note: This ADR originally documented a P2P sync approach that was implemented and then abandoned. The current decision (Simple Share/Receive) is the active architecture.
+Note: This ADR originally documented a P2P sync approach that was implemented and then abandoned, then the Simple Share/Receive flow below. That flow has since been removed too (its sender UI was unmounted from #255 onwards, and Supabase cloud sync with Yjs, ADR 027, now covers moving data between devices). The routes, pages, `ShareDialog` and the `qrcode.react` / `html5-qrcode` dependencies no longer exist; the sections below are kept as history.
 
 ## Original Context
 

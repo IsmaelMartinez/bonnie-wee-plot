@@ -1308,3 +1308,50 @@ test.describe('Plant Database - New Scottish Plants', () => {
   })
 })
 
+
+test.describe('Allotment Grid - Layout Editing', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/allotment')
+    await seedTestData(page)
+  })
+
+  test('areas only move in edit mode, via the drag handle, and the move persists', async ({ page }) => {
+    await ensureRotationBedExists(page)
+    const grid = page.locator('.react-grid-layout').first()
+    const item = page.locator('.react-grid-item').first()
+    await expect(item).toBeVisible()
+    // Position of the area inside the grid, independent of page chrome.
+    const offsetX = async () => {
+      const [g, i] = await Promise.all([grid.boundingBox(), item.boundingBox()])
+      return Math.round(i!.x - g!.x)
+    }
+
+    // Locked: no drag handle is rendered.
+    await expect(page.locator('.bwp-drag-handle')).toHaveCount(0)
+    const before = await offsetX()
+
+    await page.locator('button').filter({ hasText: /Unlock to edit/ }).first().click()
+    const handle = page.locator('.bwp-drag-handle').first()
+    await expect(handle).toBeVisible()
+
+    const h = (await handle.boundingBox())!
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    await page.mouse.down()
+    // Move in small steps so the drag threshold is crossed.
+    await page.mouse.move(h.x + h.width / 2 + 150, h.y + h.height / 2 + 120, { steps: 15 })
+    await page.mouse.up()
+    await expect.poll(offsetX).toBeGreaterThan(before + 50)
+
+    await page.locator('button').filter({ hasText: /^Lock$/ }).first().click()
+    await expect(page.locator('.bwp-drag-handle')).toHaveCount(0)
+    const moved = await offsetX()
+    expect(moved).toBeGreaterThan(before + 50)
+
+    await page.reload()
+    await expect(item).toBeVisible()
+    // The reading taken just after locking can catch the snap transition
+    // mid-flight, so allow a few pixels (far less than one grid cell).
+    await expect.poll(async () => Math.abs((await offsetX()) - moved)).toBeLessThanOrEqual(12)
+    expect(await offsetX()).toBeGreaterThan(before + 50)
+  })
+})
