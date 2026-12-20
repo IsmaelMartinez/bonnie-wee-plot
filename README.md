@@ -4,7 +4,7 @@
 
 Welcome to your personal digital garden assistant, specifically tuned for those brave souls who garden where horizontal rain is a lifestyle choice. Plan your plot, get AI-powered advice, and learn proven techniques for growing in Scotland's "interesting" climate—all in one place.
 
-**Try it now:** [Bonnie Wee Plot](https://bonnie-wee-plot.vercel.app) (primary) | [GitHub Pages mirror](https://ismaelmartinez.github.io/bonnie-wee-plot) (static fallback)
+**Try it now:** [Bonnie Wee Plot](https://bonnie-wee-plot.vercel.app) (primary)
 
 ## 🤖 AI-Generated Code Disclaimer
 
