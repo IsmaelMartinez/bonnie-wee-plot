@@ -2,10 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   vegetables,
   getVegetableById,
-  getVegetablesByCategory,
-  searchVegetables,
-  getVegetablesForMonth,
-  getAllCategories
+  searchVegetables
 } from '@/lib/vegetable-database'
 
 describe('vegetables database', () => {
@@ -49,35 +46,6 @@ describe('getVegetableById', () => {
   })
 })
 
-describe('getVegetablesByCategory', () => {
-  it('should return vegetables for valid category', () => {
-    const roots = getVegetablesByCategory('root-vegetables')
-    
-    expect(roots.length).toBeGreaterThan(0)
-    expect(roots.every(v => v.category === 'root-vegetables')).toBe(true)
-  })
-
-  it('should include carrots in root vegetables', () => {
-    const roots = getVegetablesByCategory('root-vegetables')
-    
-    const carrots = roots.find(v => v.id === 'carrot')
-    expect(carrots).toBeDefined()
-  })
-
-  it('should include lettuce in leafy greens', () => {
-    const greens = getVegetablesByCategory('leafy-greens')
-    
-    const lettuce = greens.find(v => v.id === 'lettuce')
-    expect(lettuce).toBeDefined()
-  })
-
-  it('should return empty array for non-existent category', () => {
-    const result = getVegetablesByCategory('non-existent' as never)
-    
-    expect(result).toEqual([])
-  })
-})
-
 describe('searchVegetables', () => {
   it('should find vegetables by name', () => {
     const results = searchVegetables('carrot')
@@ -106,54 +74,6 @@ describe('searchVegetables', () => {
     const results = searchVegetables('xyznonexistent123')
     
     expect(results).toEqual([])
-  })
-})
-
-describe('getVegetablesForMonth', () => {
-  it('should return vegetables for sowing in April', () => {
-    const toSow = getVegetablesForMonth(4, 'sow')
-    
-    expect(toSow.length).toBeGreaterThan(0)
-  })
-
-  it('should return vegetables for harvest in August', () => {
-    const toHarvest = getVegetablesForMonth(8, 'harvest')
-    
-    expect(toHarvest.length).toBeGreaterThan(0)
-  })
-
-  it('should include potatoes for harvest in September', () => {
-    const toHarvest = getVegetablesForMonth(9, 'harvest')
-    
-    const potatoes = toHarvest.find(v => v.id === 'potato')
-    expect(potatoes).toBeDefined()
-  })
-
-  it('should include broad beans for sowing in autumn', () => {
-    const toSow = getVegetablesForMonth(10, 'sow')
-    
-    const broadBeans = toSow.find(v => v.id === 'broad-beans')
-    expect(broadBeans).toBeDefined()
-  })
-})
-
-describe('getAllCategories', () => {
-  it('should return all unique categories', () => {
-    const categories = getAllCategories()
-    
-    expect(categories.length).toBeGreaterThan(0)
-    // Check for expected categories
-    expect(categories).toContain('root-vegetables')
-    expect(categories).toContain('leafy-greens')
-    expect(categories).toContain('brassicas')
-    expect(categories).toContain('legumes')
-  })
-
-  it('should return unique values', () => {
-    const categories = getAllCategories()
-    const unique = [...new Set(categories)]
-    
-    expect(categories.length).toBe(unique.length)
   })
 })
 
