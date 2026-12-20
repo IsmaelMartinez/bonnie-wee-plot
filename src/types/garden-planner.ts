@@ -1,23 +1,14 @@
 import type { PerennialStatus } from '@/types/unified-allotment'
 
 /**
- * Type definitions for the Vegetable Garden Planner feature
- *
- * NOTE: This file contains two categories of types:
+ * Type definitions for the plant database and allotment helpers
  *
  * 1. CORE TYPES (actively used across the codebase):
- *    - VegetableCategory, Vegetable, PlantingInfo, CareRequirements
- *    - RotationGroup, Month, SunRequirement, WaterRequirement, DifficultyLevel
+ *    - VegetableCategory, Vegetable, RotationGroup, Month, WaterRequirement, DifficultyLevel
  *
- * 2. GRID PLANNER TYPES (used by garden-planner components):
- *    - GridPlot, PlotCell, GardenPlot (for the drag-drop grid interface)
- *    - RotationHistory (for grid-based rotation tracking)
- *
- * 3. LEGACY TYPES (superseded by unified-allotment.ts):
- *    - SeasonPlan, BedPlan, PlantedVariety → Use SeasonRecord, AreaSeason, Planting
- *    - PhysicalBedId, PhysicalBed, AllotmentLayout, AllotmentHistoryData
- *    - PermanentPlanting, InfrastructureItem
- *    These are kept for backwards compatibility and historical-plans.ts migration.
+ * 2. LEGACY TYPES (superseded by unified-allotment.ts, still used by the
+ *    area-query compatibility wrappers):
+ *    - PhysicalBedId, PhysicalBed, PermanentPlanting, InfrastructureItem
  */
 
 // Vegetable Categories
@@ -41,7 +32,7 @@ export type VegetableCategory =
   | 'other'               // Sweetcorn, etc.
 
 // Sun requirements
-export type SunRequirement = 'full-sun' | 'partial-shade' | 'shade'
+type SunRequirement = 'full-sun' | 'partial-shade' | 'shade'
 
 // Water requirements
 export type WaterRequirement = 'low' | 'moderate' | 'high'
@@ -74,7 +65,7 @@ export interface EnhancedCompanion {
 }
 
 // Growing requirement - indicates if plant needs protection
-export type GrowingRequirement = 'outdoor' | 'greenhouse' | 'windowsill' | 'polytunnel'
+type GrowingRequirement = 'outdoor' | 'greenhouse' | 'windowsill' | 'polytunnel'
 
 // Month type (1-12)
 export type Month = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
@@ -88,7 +79,7 @@ export type Month = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 export type Hardiness = 'H1a' | 'H1b' | 'H1c' | 'H2' | 'H3' | 'H4' | 'H5' | 'H6' | 'H7'
 
 // Planting information
-export interface PlantingInfo {
+interface PlantingInfo {
   sowIndoorsMonths: Month[]      // Months to start seeds indoors
   sowOutdoorsMonths: Month[]     // Months to direct sow outdoors
   transplantMonths: Month[]      // Months suitable for transplanting
@@ -100,7 +91,7 @@ export interface PlantingInfo {
 }
 
 // Care requirements
-export interface CareRequirements {
+interface CareRequirements {
   sun: SunRequirement
   water: WaterRequirement
   spacing: {
@@ -141,7 +132,7 @@ export interface Vegetable {
 export type FeedType = 'high-potash' | 'high-nitrogen' | 'balanced' | 'comfrey' | 'compost'
 
 // Maintenance info for perennials, trees, and shrubs
-export interface MaintenanceInfo {
+interface MaintenanceInfo {
   pruneMonths?: Month[]    // Months when pruning is recommended
   feedMonths?: Month[]     // Months when feeding is recommended
   mulchMonths?: Month[]    // Months when mulching is recommended
@@ -189,7 +180,7 @@ export type StorageMethod =
  * Storage & preserving guidance for a crop. Surfaced read-only on plant
  * detail (Goal C2) and used for an optional glut nudge near harvest (C3).
  */
-export interface StorageInfo {
+interface StorageInfo {
   /** Suitable ways to keep/preserve this crop, most useful first. */
   methods: StorageMethod[]
   /** Rough shelf life when kept fresh, in days. */
@@ -199,7 +190,7 @@ export interface StorageInfo {
 }
 
 // Care tip categories for perennial plant advice
-export type CareTipCategory = 'care' | 'harvest' | 'propagate' | 'protect' | 'plant'
+type CareTipCategory = 'care' | 'harvest' | 'propagate' | 'protect' | 'plant'
 
 /**
  * Seasonal care tip for perennial plants
@@ -227,36 +218,6 @@ export interface PerennialInfo {
   isEvergreen?: boolean
 }
 
-// Garden plot/section
-export interface GardenPlot {
-  id: string
-  name: string                   // e.g., "North Bed", "Greenhouse"
-  description?: string
-  width: number                  // Width in meters
-  length: number                 // Length in meters
-  color: string                  // Hex color for visual display
-  sortOrder: number              // Order in list
-}
-
-// ============ GRID PLOT TYPES ============
-
-// Cell within a grid plot
-export interface PlotCell {
-  id: string              // Format: "{plotId}-{row}-{col}"
-  plotId: string          // Reference to parent plot
-  row: number
-  col: number
-  plantId?: string    // Reference to Vegetable.id
-  plantedYear?: number    // Year this was planted (for rotation tracking)
-}
-
-// Grid-enabled plot (extends existing GardenPlot)
-export interface GridPlot extends GardenPlot {
-  gridRows: number        // Number of rows in grid
-  gridCols: number        // Number of columns in grid
-  cells: PlotCell[]       // All cells in this plot
-}
-
 // Rotation tracking
 export type RotationGroup = 
   | 'brassicas'    // Cabbage family
@@ -267,87 +228,12 @@ export type RotationGroup =
   | 'cucurbits'    // Squash, courgettes, cucumber
   | 'permanent'    // Perennial herbs
 
-export interface RotationHistory {
-  plotId: string
-  year: number
-  rotationGroup: RotationGroup
-  vegetables: string[]    // IDs of vegetables planted
-}
-
-// Validation results
-export interface PlacementValidation {
-  isValid: boolean
-  warnings: PlacementWarning[]
-  suggestions: string[]   // Helpful tips
-  compatibility: 'good' | 'neutral' | 'bad'
-}
-
-export interface PlacementWarning {
-  type: 'avoid' | 'rotation' | 'spacing'
-  severity: 'error' | 'warning' | 'info'
-  message: string
-  conflictingPlant?: string
-  affectedCells?: string[]
-}
-
-// Auto-fill options
-export interface AutoFillOptions {
-  strategy: 'rotation-first' | 'companion-first' | 'balanced'
-  difficultyFilter: 'beginner' | 'all'
-  respectExisting: boolean
-}
-
-// Gap filler suggestion
-export interface GapSuggestion {
-  plantId: string
-  reason: string
-  score: number           // 0-100 suitability
-  quickGrow: boolean      // < 45 days to harvest
-  canPlantNow: boolean    // Based on current month
-}
-
-// View modes for the planner
-export type PlannerViewMode = 'list' | 'plot' | 'calendar' | 'grid'
-
-// Filter options for vegetable selector
-export interface VegetableFilters {
-  search: string
-  categories: VegetableCategory[]
-  plantingMonth?: Month
-  difficulty?: DifficultyLevel
-  sunRequirement?: SunRequirement
-}
-
-// Planning progress statistics
-export interface PlanProgress {
-  totalVegetables: number
-  withDates: number
-  withPlots: number
-  completionPercentage: number
-}
-
 // Category display info
 export interface CategoryInfo {
   id: VegetableCategory
   name: string
   icon: string           // Lucide icon name
   color: string          // Tailwind color class
-}
-
-// Month names for display
-export const MONTH_NAMES: Record<Month, string> = {
-  1: 'January',
-  2: 'February',
-  3: 'March',
-  4: 'April',
-  5: 'May',
-  6: 'June',
-  7: 'July',
-  8: 'August',
-  9: 'September',
-  10: 'October',
-  11: 'November',
-  12: 'December'
 }
 
 export const MONTH_NAMES_SHORT: Record<Month, string> = {
@@ -384,18 +270,6 @@ export const CATEGORY_INFO: CategoryInfo[] = [
   { id: 'climbers', name: 'Climbers', icon: 'Scaling', color: 'purple' },
   { id: 'green-manures', name: 'Green Manures', icon: 'Sprout', color: 'teal' },
   { id: 'mushrooms', name: 'Mushrooms', icon: 'Layers', color: 'stone' }
-]
-
-// Default plot colors
-export const PLOT_COLORS = [
-  '#22c55e', // green-500
-  '#3b82f6', // blue-500
-  '#f59e0b', // amber-500
-  '#ef4444', // red-500
-  '#8b5cf6', // violet-500
-  '#ec4899', // pink-500
-  '#14b8a6', // teal-500
-  '#f97316', // orange-500
 ]
 
 // ============ ALLOTMENT LAYOUT & HISTORY TYPES ============
@@ -463,112 +337,8 @@ export interface InfrastructureItem {
   }
 }
 
-/**
- * Complete allotment layout
- * @deprecated Use AllotmentLayoutData from unified-allotment.ts instead
- */
-export interface AllotmentLayout {
-  id: string
-  name: string                           // e.g., "My Edinburgh Allotment"
-  gridRows: number
-  gridCols: number
-  beds: PhysicalBed[]
-  permanentPlantings: PermanentPlanting[]
-  infrastructure: InfrastructureItem[]
-}
-
-// ============ VARIETY TRACKING TYPES ============
-
-// User's specific seed varieties
-export interface PlantVariety {
-  id: string
-  plantId: string             // Links to base vegetable (e.g., 'peas')
-  name: string                    // e.g., "Kelvedon Wonder"
-  supplier?: string               // e.g., "Organic Gardening"
-  price?: number
-  notes?: string
-}
-
-// ============ HISTORICAL PLAN TYPES ============
-
 // Success rating for plantings
 export type PlantingSuccess = 'excellent' | 'good' | 'fair' | 'poor'
-
-/**
- * A planting record within a season
- * @deprecated Use Planting from unified-allotment.ts instead
- */
-export interface PlantedVariety {
-  id: string
-  plantId: string             // Reference to Vegetable.id
-  varietyId?: string              // Reference to PlantVariety.id
-  varietyName: string             // Stored directly for historical reference
-  bedId: PhysicalBedId
-  quantity?: number
-  sowDate?: string                // ISO date string
-  transplantDate?: string
-  harvestDate?: string
-  success?: PlantingSuccess
-  notes?: string
-}
-
-/**
- * A bed's planting plan for a season
- * @deprecated Use BedSeason from unified-allotment.ts instead
- */
-export interface BedPlan {
-  bedId: PhysicalBedId
-  rotationGroup: RotationGroup
-  plantings: PlantedVariety[]
-}
-
-/**
- * Complete season plan (historical or current)
- * @deprecated Use SeasonRecord from unified-allotment.ts instead
- */
-export interface SeasonPlan {
-  id: string
-  year: number
-  beds: BedPlan[]
-  notes?: string
-  createdAt: string
-  updatedAt: string
-}
-
-/**
- * Storage format for all historical data
- * @deprecated Use AllotmentData from unified-allotment.ts instead
- */
-export interface AllotmentHistoryData {
-  version: number
-  layout: AllotmentLayout
-  varieties: PlantVariety[]
-  seasons: SeasonPlan[]
-  currentYear: number
-}
-
-// ============ ROTATION SUGGESTION TYPES ============
-
-/**
- * Rotation suggestion for planning next year
- */
-export interface RotationSuggestion {
-  areaId: string                    // Reference to Area.id (was bedId: PhysicalBedId)
-  previousGroup: RotationGroup
-  suggestedGroup: RotationGroup
-  reason: string
-  suggestedVegetables: string[]   // Vegetable IDs that fit the rotation
-  isProblemBed?: boolean          // Whether this is a problem bed needing special attention
-  isPerennial?: boolean           // Whether this is a perennial bed (no rotation)
-  problemNote?: string            // Note about the problem if isProblemBed
-}
-
-// Complete rotation plan for a year
-export interface RotationPlan {
-  year: number
-  suggestions: RotationSuggestion[]
-  warnings: string[]              // Any rotation conflicts or issues
-}
 
 // ============ UNIFIED ITEM SELECTION TYPES ============
 
@@ -587,4 +357,3 @@ export interface AllotmentItemRef {
   type: AllotmentItemType
   id: string
 }
-
