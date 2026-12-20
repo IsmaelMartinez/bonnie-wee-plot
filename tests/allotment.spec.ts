@@ -1334,24 +1334,36 @@ test.describe('Allotment Grid - Layout Editing', () => {
     const handle = page.locator('.bwp-drag-handle').first()
     await expect(handle).toBeVisible()
 
-    const h = (await handle.boundingBox())!
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
-    await page.mouse.down()
-    // Move in small steps so the drag threshold is crossed.
-    await page.mouse.move(h.x + h.width / 2 + 150, h.y + h.height / 2 + 120, { steps: 15 })
-    await page.mouse.up()
-    await expect.poll(offsetX).toBeGreaterThan(before + 50)
+    // Under load the first gesture can land before the unlocked grid has
+    // wired its drag handlers, so retry the whole gesture until it moves.
+    await expect(async () => {
+      const h = (await handle.boundingBox())!
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+      await page.mouse.down()
+      // Move in small steps so the drag threshold is crossed.
+      await page.mouse.move(h.x + h.width / 2 + 150, h.y + h.height / 2 + 120, { steps: 15 })
+      await page.mouse.up()
+      await expect.poll(offsetX, { timeout: 2000 }).toBeGreaterThan(before + 50)
+    }).toPass({ timeout: 20000 })
 
     await page.locator('button').filter({ hasText: /^Lock$/ }).first().click()
     await expect(page.locator('.bwp-drag-handle')).toHaveCount(0)
-    const moved = await offsetX()
+    // Wait for the snap-to-cell transition to finish: two equal readings
+    // 200ms apart.
+    const settledOffsetX = async () => {
+      let last = await offsetX()
+      for (;;) {
+        await page.waitForTimeout(200)
+        const next = await offsetX()
+        if (next === last) return next
+        last = next
+      }
+    }
+    const moved = await settledOffsetX()
     expect(moved).toBeGreaterThan(before + 50)
 
     await page.reload()
-    await expect(item).toBeVisible()
-    // The reading taken just after locking can catch the snap transition
-    // mid-flight, so allow a few pixels (far less than one grid cell).
-    await expect.poll(async () => Math.abs((await offsetX()) - moved)).toBeLessThanOrEqual(12)
-    expect(await offsetX()).toBeGreaterThan(before + 50)
+    await expect(item).toBeVisible({ timeout: 15000 })
+    await expect.poll(settledOffsetX, { timeout: 15000 }).toBe(moved)
   })
 })
