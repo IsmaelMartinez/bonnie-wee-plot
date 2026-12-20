@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Unit tests for the v21 -> v22 migration: per-user Aitor opt-in.
  *
