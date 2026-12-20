@@ -24,7 +24,7 @@ Two complementary tools added via GitHub Actions:
 
 **CodeQL** performs static code analysis for JavaScript/TypeScript, running on push to main, PRs, and weekly schedules. No configuration required beyond the workflow file.
 
-**Snyk** scans npm dependencies for known vulnerabilities. Requires `SNYK_TOKEN` secret in repository settings. Runs on push to main and PRs, with `--severity-threshold=high` to focus on critical issues.
+**Snyk** scans npm dependencies for known vulnerabilities. Requires `SNYK_TOKEN` secret in repository settings. Runs on push to main and PRs, with `--severity-threshold=high` to focus on critical issues. The Snyk workflow was removed in #282; the Snyk GitHub App now does this scanning.
 
 ### Existing Observability
 
@@ -44,10 +44,9 @@ Vercel Hobby tier has limits (100GB bandwidth, 150k function invocations/month).
 
 ```
 .github/workflows/codeql.yml   # CodeQL scanning
-.github/workflows/snyk.yml     # Snyk dependency scanning
-.github/workflows/deploy.yml   # Modified to manual-only (rollback)
-.vercel/project.json           # Vercel project config
 ```
+
+The Snyk workflow (`snyk.yml`, replaced by the Snyk App in #282) and the GitHub Pages `deploy.yml` (deleted in 2026-12) are gone. The Vercel project link (`.vercel/project.json`) is local and not committed.
 
 ## References
 

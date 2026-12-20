@@ -1,7 +1,7 @@
 # ADR 008: React Built-in State Management
 
 ## Status
-Accepted
+Superseded by [ADR 027](027-sync-revisit.md) for allotment data. Allotment state is now a single Yjs document read through `useAllotment` and written through `mutate(fn)`; the page-level `useState` + localStorage pattern below (and the `garden-planner` page it cites) no longer exists. Plain React state is still used for component-local UI state. The rest of this ADR is kept as history.
 
 ## Date
 2025-01-01 (retrospective)

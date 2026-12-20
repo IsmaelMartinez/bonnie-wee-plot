@@ -1,7 +1,7 @@
 # ADR 002: Client-Side Data Persistence
 
 ## Status
-Accepted
+Superseded by [ADR 027](027-sync-revisit.md). Allotment data now lives in a Yjs document persisted to IndexedDB (`y-indexeddb`) and, for signed-in users, synced to Supabase as binary CRDT state. The `allotment-unified-data` localStorage key is only the first-run seed and the restore hand-off. The rest of this ADR is kept as history.
 
 ## Date
 2025-01-01 (retrospective)
