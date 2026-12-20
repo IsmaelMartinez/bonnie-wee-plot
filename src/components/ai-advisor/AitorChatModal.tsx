@@ -9,19 +9,15 @@ import { useApiToken } from '@/hooks/useSessionStorage'
 import { useAllotment } from '@/hooks/useAllotment'
 import { useAitorChat, type ExtendedChatMessage } from '@/contexts/AitorChatContext'
 
-// Rate limiting
-import { aiRateLimiter, formatCooldown } from '@/lib/rate-limiter'
-
 // Vegetable database for names
 import { getVegetableById } from '@/lib/vegetable-database'
 
-// OpenAI client
-import { callOpenAI, OpenAIToolCall } from '@/lib/openai-client'
+// Aitor API client
+import { callAitor } from '@/lib/openai-client'
 
 // AI Tools
-import { PLANTING_TOOLS, ToolCall, formatToolCallForUser } from '@/lib/ai-tools-schema'
+import { formatToolCallForUser, type ToolCall, type ToolResult } from '@/lib/ai-tools-schema'
 import { executeToolCalls, formatResultsForAI } from '@/services/ai-tool-executor'
-import { saveAllotmentData } from '@/services/allotment-storage'
 
 // Extracted components
 import LocationStatus from '@/components/ai-advisor/LocationStatus'
@@ -96,7 +92,6 @@ export default function AitorChatModal() {
     setMessages,
   } = useAitorChat()
   const [isLoading, setIsLoading] = useState(false)
-  const [rateLimitInfo, setRateLimitInfo] = useState({ cooldownMs: 0, remainingRequests: 5 })
   const messagesContainerRef = useRef<HTMLDivElement>(null)
 
   // Tool calling state
@@ -112,7 +107,7 @@ export default function AitorChatModal() {
 
   // Load allotment data for context
   const allotment = useAllotment()
-  const { data: allotmentData, currentSeason, selectedYear, getAreasByKind, reload: reloadAllotment, updateMeta } = allotment
+  const { data: allotmentData, currentSeason, selectedYear, getAreasByKind, mutate, updateMeta } = allotment
 
   const handleDisableAitor = useCallback(() => {
     updateMeta({ aiAdvisorEnabled: false })
@@ -171,41 +166,9 @@ export default function AitorChatModal() {
     return lines.join('\n')
   }, [allotmentData, currentSeason, selectedYear, getAreasByKind])
 
-  // Update rate limit state
-  const updateRateLimitState = useCallback(() => {
-    const state = aiRateLimiter.getState()
-    setRateLimitInfo({
-      cooldownMs: state.cooldownMs,
-      remainingRequests: state.remainingRequests
-    })
-  }, [])
-
-  // Update rate limit info periodically when in cooldown
-  useEffect(() => {
-    updateRateLimitState()
-
-    if (rateLimitInfo.cooldownMs > 0) {
-      const interval = setInterval(() => {
-        updateRateLimitState()
-      }, 1000)
-      return () => clearInterval(interval)
-    }
-  }, [rateLimitInfo.cooldownMs, updateRateLimitState])
-
+  // Rate limiting is server-side (per-user limit and monthly quota in
+  // /api/ai-advisor); its 429 message is shown by the catch below.
   const handleSubmit = useCallback(async (query: string, image?: File) => {
-    // Check rate limit before proceeding
-    if (!aiRateLimiter.canRequest()) {
-      const cooldownMs = aiRateLimiter.getCooldownMs()
-      const errorResponse: ExtendedChatMessage = {
-        id: Date.now().toString(),
-        role: 'assistant',
-        content: `**Slow Down, Eager Gardener!**\n\nI'm taking a quick breather to prevent API overload. Please wait ${formatCooldown(cooldownMs)} before your next question.\n\n**While you wait:**\n- Review our previous conversation\n- Think about follow-up questions\n- Check your plants for any changes\n\nI'll be ready to help again shortly!`
-      }
-      setMessages(prev => [...prev, errorResponse])
-      updateRateLimitState()
-      return
-    }
-
     // Create preview for display
     let imagePreview: string | undefined
     if (image) {
@@ -224,10 +187,6 @@ export default function AitorChatModal() {
     }
     setMessages(prev => [...prev, newMessage])
     setIsLoading(true)
-
-    // Record the request for rate limiting
-    aiRateLimiter.recordRequest()
-    updateRateLimitState()
 
     try {
       // No early-throw on empty token: signed-in users hit the server-side
@@ -273,25 +232,18 @@ export default function AitorChatModal() {
         }
       }
 
-      // Call OpenAI
-      const data = await callOpenAI({
+      const data = await callAitor({
         apiToken: token,
         message: enhancedQuery,
         messages: messages.map(m => ({ role: m.role, content: m.content })),
         image: imageData,
         allotmentContext: allotmentContext || undefined,
         enableTools: !!allotmentData,
-        tools: allotmentData ? PLANTING_TOOLS : undefined
       })
 
       // Check if AI wants to call tools
       if (data.type === 'tool_calls' && data.tool_calls && data.tool_calls.length > 0) {
-        const toolCalls: ToolCall[] = data.tool_calls.map((tc: OpenAIToolCall) => ({
-          id: tc.id,
-          type: tc.type as 'function',
-          function: tc.function
-        }))
-
+        const toolCalls = data.tool_calls
         setPendingToolCalls(toolCalls)
 
         const explanationLines = toolCalls.map(tc => `- ${formatToolCallForUser(tc)}`)
@@ -300,7 +252,7 @@ export default function AitorChatModal() {
         const explanationMessage: ExtendedChatMessage = {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
-          content: data.response || explanation
+          content: explanation
         }
         setMessages(prev => [...prev, explanationMessage])
         setIsLoading(false)
@@ -311,7 +263,7 @@ export default function AitorChatModal() {
       const aiResponse: ExtendedChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: data.response
+        content: data.response ?? ''
       }
 
       setMessages(prev => [...prev, aiResponse])
@@ -340,7 +292,7 @@ export default function AitorChatModal() {
     } finally {
       setIsLoading(false)
     }
-  }, [messages, token, userLocation, allotmentData, allotmentContext, updateRateLimitState, setMessages])
+  }, [messages, token, userLocation, allotmentData, allotmentContext, setMessages])
 
   // Handle initial message from context
   useEffect(() => {
@@ -397,24 +349,21 @@ export default function AitorChatModal() {
     setIsExecutingTools(true)
 
     try {
-      const { updatedData, results } = executeToolCalls(
-        pendingToolCalls,
-        allotmentData,
-        selectedYear
-      )
+      // One Yjs transaction on the live doc: a CRDT edit that merges with
+      // concurrent edits (other devices, cloud sync) instead of replacing
+      // the whole document.
+      const results: ToolResult[] = []
+      mutate(store => {
+        results.push(...executeToolCalls(pendingToolCalls, store, selectedYear))
+      })
+      if (results.length === 0) {
+        throw new Error('Your garden data is not loaded yet')
+      }
 
       const successCount = results.filter(r => r.success).length
       const failCount = results.filter(r => !r.success).length
 
       if (successCount > 0) {
-        const saveResult = saveAllotmentData(updatedData)
-        if (!saveResult.success) {
-          setToast({ message: saveResult.error || 'Failed to save changes', type: 'error' })
-          return
-        }
-
-        reloadAllotment()
-
         const toastMessage = successCount === 1
           ? 'Garden updated successfully!'
           : `${successCount} changes applied successfully!`
@@ -454,7 +403,7 @@ export default function AitorChatModal() {
       setPendingToolCalls(null)
       setIsExecutingTools(false)
     }
-  }, [pendingToolCalls, allotmentData, selectedYear, reloadAllotment, setMessages])
+  }, [pendingToolCalls, allotmentData, selectedYear, mutate, setMessages])
 
   return (
     <>
@@ -550,7 +499,6 @@ export default function AitorChatModal() {
             <ChatInput
               onSubmit={handleSubmit}
               isLoading={isLoading}
-              rateLimitInfo={rateLimitInfo}
             />
           </div>
         </div>

@@ -5,13 +5,7 @@ import {
   buildNarrationMessages,
   NARRATION_TEMPERATURE,
 } from '@/lib/season-review/narration'
-import { callGemini } from '@/lib/ai/gemini'
-import {
-  FREE_TIER_MONTHLY_QUOTA,
-  incrementUsage,
-  reserveFreeTierRequest,
-  type FreeTierReservation,
-} from '@/lib/supabase/ai-usage'
+import { runFreeTierGemini } from '@/lib/ai/free-tier'
 import { checkRateLimit } from '@/lib/server-rate-limiter'
 import { logger } from '@/lib/logger'
 
@@ -99,75 +93,32 @@ export async function POST(request: NextRequest) {
     }
     const { findings, year, allotmentName } = validationResult.data
 
-    const supabaseToken = await getToken({ template: 'supabase' })
-    if (!supabaseToken) {
-      return NextResponse.json(
-        { error: 'Free tier requires the "supabase" Clerk JWT template. Use your own endpoint instead.' },
-        { status: 500 }
-      )
-    }
-
-    // Spend the request up front (atomic in the database); see
-    // reserveFreeTierRequest for the pre-sql/005 fallback.
-    let reservation: FreeTierReservation
-    try {
-      reservation = await reserveFreeTierRequest(supabaseToken, userId)
-    } catch (err) {
-      logger.error('Narration quota check failed', { error: String(err) })
-      return NextResponse.json(
-        { error: 'Could not check your free-tier quota. Try again in a moment.' },
-        { status: 500 }
-      )
-    }
-    if (!reservation.allowed) {
-      return NextResponse.json(
-        {
-          error: `You've used your ${FREE_TIER_MONTHLY_QUOTA} free AI requests for this month (the narration quota is shared with Aitor).`,
-          quotaExceeded: true,
-          usage: reservation.usage,
-        },
-        { status: 429 }
-      )
-    }
-
     // Same prompt as the direct client, built from the stripped payload.
     const [systemMessage, userMessage] = buildNarrationMessages(findings, {
       year,
       allotmentName,
     })
 
-    let result: Awaited<ReturnType<typeof callGemini>>
-    try {
-      result = await callGemini({
-        apiKey: process.env.GEMINI_API_KEY,
+    const outcome = await runFreeTierGemini(
+      { userId, getToken },
+      {
         systemPrompt: systemMessage.content,
         history: [],
         userMessage: userMessage.content,
         temperature: NARRATION_TEMPERATURE,
-      })
-    } catch (err) {
-      // Provider detail stays in the server log; the client gets fixed text.
-      const status = (err as { status?: number }).status
-      logger.error('Narration Gemini call failed', { error: String(err), status })
-      return NextResponse.json(
-        {
-          error:
-            status === 429
-              ? 'The built-in narration is busy right now. Please try again in a minute.'
-              : 'Failed to generate the narration.',
-        },
-        { status: status === 429 ? 429 : 502 }
-      )
-    }
+      },
+      {
+        bypassHint: 'Use your own endpoint instead.',
+        quotaExceeded: (quota) =>
+          `You've used your ${quota} free AI requests for this month (the narration quota is shared with Aitor).`,
+        busy: 'The built-in narration is busy right now. Please try again in a minute.',
+        failed: 'Failed to generate the narration.',
+        logLabel: 'Narration',
+      },
+    )
+    if (!outcome.ok) return outcome.response
+    const { result } = outcome
 
-    if (reservation.legacy) {
-      // Pre-sql/005 database: count after a successful response, as before.
-      try {
-        await incrementUsage(supabaseToken, userId)
-      } catch (err) {
-        logger.error('Narration quota increment failed', { error: String(err) })
-      }
-    }
     return NextResponse.json({ text: result.text, usage: result.usage })
   } catch (error) {
     logger.error('Season narration API error', { error: String(error) })

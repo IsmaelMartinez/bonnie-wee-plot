@@ -7,9 +7,6 @@ const withAnalyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
-const isGitHubPages = process.env.GITHUB_PAGES === "true";
-const basePath = isGitHubPages ? "/bonnie-wee-plot" : "";
-
 // Get git revision for cache busting, fallback to random UUID
 const getRevision = () => {
   try {
@@ -23,7 +20,7 @@ const getRevision = () => {
 const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
-  additionalPrecacheEntries: [{ url: `${basePath}/~offline`, revision: getRevision() }],
+  additionalPrecacheEntries: [{ url: "/~offline", revision: getRevision() }],
   // Disable in development to avoid cache issues
   disable: process.env.NODE_ENV === "development",
 });
@@ -32,18 +29,7 @@ const withSerwist = withSerwistInit({
 const nextConfig = {
   poweredByHeader: false,
 
-  // Conditionally enable static export for GitHub Pages
-  ...(isGitHubPages && { output: "export" }),
-
-  // Base path for GitHub Pages (repo name)
-  basePath,
-
-  // Asset prefix for GitHub Pages
-  assetPrefix: isGitHubPages ? "/bonnie-wee-plot/" : "",
-
-  // Image configuration — only disable optimization for static export (GitHub Pages)
   images: {
-    unoptimized: isGitHubPages,
     remotePatterns: [
       {
         protocol: "https",
@@ -52,20 +38,14 @@ const nextConfig = {
     ],
   },
 
-  // Trailing slash for static hosting compatibility (GitHub Pages)
-  trailingSlash: isGitHubPages,
-
   // Enable Turbopack (Next.js 16+ default) - empty config silences webpack warning
   turbopack: {},
 
-  // Server Actions configuration (for non-static builds)
-  ...(!isGitHubPages && {
-    experimental: {
-      serverActions: {
-        bodySizeLimit: "10mb",
-      },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "10mb",
     },
-  }),
+  },
 };
 
 // Sentry configuration for source maps and error tracking
@@ -97,8 +77,8 @@ const sentryConfig = {
 // Apply Serwist first, then Sentry
 const configWithSerwist = withSerwist(nextConfig);
 
-// Only apply Sentry wrapper if DSN is configured (skip for GitHub Pages static export)
-const finalConfig = process.env.SENTRY_DSN && !isGitHubPages
+// Only apply Sentry wrapper if DSN is configured
+const finalConfig = process.env.SENTRY_DSN
   ? withSentryConfig(configWithSerwist, sentryConfig)
   : configWithSerwist;
 
