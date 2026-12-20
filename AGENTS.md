@@ -33,7 +33,7 @@ npm run test:all             # Run both unit and e2e tests
 
 Run a single unit test:
 ```bash
-npx vitest run src/__tests__/lib/rate-limiter.test.ts
+npx vitest run src/__tests__/lib/server-rate-limiter.test.ts
 ```
 
 Run a single Playwright test:
