@@ -43,7 +43,7 @@ jobs:
             fi
           done
           if [ "$redis" != "ok" ]; then
-            echo "::warning::Upstash Redis reported '$redis'. Non-blocking, but rate limiting on Aitor, season narration and share is off until it is back."
+            echo "::warning::Upstash Redis reported '$redis'. Non-blocking, but rate limiting on Aitor and season narration is off until it is back."
           fi
           if [ "$supabase" != "ok" ]; then
             echo "::error::Supabase reported '$supabase' after $attempts attempts. The project may be paused: restore it in the Supabase dashboard."
