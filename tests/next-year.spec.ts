@@ -64,6 +64,7 @@ test.describe('Planning next year', () => {
 
     await page.getByRole('navigation', { name: 'Sections' }).filter({ visible: true })
       .getByRole('link', { name: 'Log', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Quick Log' })).toBeVisible()
     await page.getByRole('button', { name: /Bed A/ }).click()
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     await expect(page.getByRole('button', { name: /^Pea/ })).toBeVisible()
