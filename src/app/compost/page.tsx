@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import {
   Recycle,
   Plus,
@@ -11,7 +10,6 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-  Sprout,
   Lightbulb,
   Pencil,
   Undo2,
@@ -195,13 +193,6 @@ export default function CompostPage() {
             </div>
             <div className="flex items-center gap-3 flex-shrink-0 self-end sm:self-auto">
               <PageTour tourId="compost" />
-              <Link
-                href="/allotment"
-                className="zen-btn-secondary flex items-center gap-2 whitespace-nowrap"
-              >
-                <Sprout className="w-4 h-4" />
-                <span className="hidden sm:inline">Allotment</span>
-              </Link>
             </div>
           </div>
         </header>

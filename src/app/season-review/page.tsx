@@ -17,12 +17,12 @@
  * honest "nothing confidently worth flagging" empty state.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   AlertTriangle,
   BookOpenCheck,
-  ChevronLeft,
   CloudOff,
   Info,
   MapPin,
@@ -147,7 +147,7 @@ function MonthlyWeatherTable({ anomalies }: { anomalies: MonthlyAnomaly[] }) {
   )
 }
 
-export default function SeasonReviewPage() {
+function SeasonReviewContent() {
   const { data, isLoading, getYears, getAllAreas } = useAllotment()
 
   const currentCalendarYear = Number(todayLocalISO().slice(0, 4))
@@ -156,7 +156,8 @@ export default function SeasonReviewPage() {
     () => getYears().filter((y) => y <= currentCalendarYear).sort((a, b) => b - a),
     [getYears, currentCalendarYear]
   )
-  const [year, setYear] = useState<number | null>(null)
+  const requestedYear = Number(useSearchParams().get('year')) || null
+  const [year, setYear] = useState<number | null>(requestedYear)
   // Clamp to the available list so a stale pick (e.g. after the season was
   // deleted or the data was replaced) falls back to the newest year.
   const selectedReviewYear = year !== null && years.includes(year) ? year : years[0] ?? null
@@ -428,14 +429,7 @@ export default function SeasonReviewPage() {
           </>
         )}
 
-        <div className="mt-4 flex items-center justify-between text-sm">
-          <Link
-            href="/log"
-            className="inline-flex items-center gap-1 text-zen-stone-500 hover:text-zen-moss-700"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back to Quick Log
-          </Link>
+        <div className="mt-4 text-sm text-right">
           {/* Open-Meteo data is CC BY 4.0 — attribution with a link is required. */}
           <span className="text-zen-stone-400">
             Weather{' '}
@@ -452,5 +446,14 @@ export default function SeasonReviewPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+// useSearchParams requires a Suspense boundary during static generation
+export default function SeasonReviewPage() {
+  return (
+    <Suspense fallback={null}>
+      <SeasonReviewContent />
+    </Suspense>
   )
 }

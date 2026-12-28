@@ -36,7 +36,7 @@ describe('season focus', () => {
     expect(beds.done).toBeFalsy()
   })
 
-  it('counts planned beds and seeds still to get', () => {
+  it('counts planned beds and seeds to order', () => {
     const planting = [{ id: '1', plantId: 'kale' }]
     const varieties = [
       { id: 'v1', plantId: 'kale', name: 'Nero', seedsByYear: { 2027: 'none' } },
@@ -45,7 +45,7 @@ describe('season focus', () => {
     const half = plot({ varieties, seasons: [{ year: 2027, areas: [{ areaId: 'a', plantings: planting }] }] })
     const [, beds, seeds] = getSeasonFocus(half, 12, 2026).steps
     expect(beds).toMatchObject({ detail: '1 of 2 beds planned', done: false })
-    expect(seeds).toMatchObject({ detail: '1 still to get', done: false, href: '/seeds?year=2027' })
+    expect(seeds).toMatchObject({ detail: '1 to order', done: false, href: '/seeds?year=2027' })
   })
 
   it('does not call an empty plot finished', () => {

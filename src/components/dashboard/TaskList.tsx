@@ -531,7 +531,7 @@ export default function TaskList({
         {hiddenCount > 0 && (
           <button
             onClick={() => setShowAll(true)}
-            className="text-xs text-zen-stone-400 hover:text-zen-stone-600 transition-colors text-center pt-3 w-full"
+            className="text-xs text-zen-stone-600 hover:text-zen-ink-700 transition-colors text-center pt-3 w-full"
           >
             +{hiddenCount} more
           </button>
@@ -539,7 +539,7 @@ export default function TaskList({
         {showAll && totalRows > MAX_DISPLAY && (
           <button
             onClick={() => setShowAll(false)}
-            className="text-xs text-zen-stone-400 hover:text-zen-stone-600 transition-colors text-center pt-3 w-full"
+            className="text-xs text-zen-stone-600 hover:text-zen-ink-700 transition-colors text-center pt-3 w-full"
           >
             Show less
           </button>
@@ -550,7 +550,7 @@ export default function TaskList({
           <div className="mt-3 pt-3 border-t border-zen-stone-100">
             <button
               onClick={() => setShowDismissed(!showDismissed)}
-              className="flex items-center gap-1 text-xs text-zen-stone-400 hover:text-zen-stone-600 transition-colors w-full"
+              className="flex items-center gap-1 text-xs text-zen-stone-600 hover:text-zen-ink-700 transition-colors w-full"
             >
               {showDismissed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               {totalCompleted} completed

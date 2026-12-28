@@ -59,7 +59,7 @@ function seedsStep(data: AllotmentData, planYear: number): FocusStep {
   const need = varieties.filter(v => (v.seedsByYear?.[planYear] ?? 'none') === 'none').length
   return {
     label,
-    detail: need > 0 ? `${need} still to get` : 'All sorted',
+    detail: need > 0 ? `${need} to order` : 'All sorted',
     href,
     done: need === 0,
   }
@@ -77,7 +77,7 @@ export function getSeasonFocus(data: AllotmentData, month: number, year: number)
         planYear,
         title: `Look back, then plan ${planYear}`,
         steps: [
-          { label: `Look back at ${planYear - 1}`, detail: 'What worked, what didn’t', href: '/season-review' },
+          { label: `Look back at ${planYear - 1}`, detail: 'What worked, what didn’t', href: `/season-review?year=${planYear - 1}` },
           bedsStep(data, planYear, `Plan your ${planYear} beds`),
           seedsStep(data, planYear),
         ],
