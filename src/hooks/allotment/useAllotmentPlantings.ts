@@ -328,7 +328,10 @@ export function useAllotmentPlantings({
             ? getNextRotationGroup(previousAreaSeason.rotationGroup)
             : area.rotationGroup || 'legumes'
         }
-        const gridPosition = previousAreaSeason?.gridPosition ?? area.gridPosition
+        // Copied, not reused: this is a live object in the doc, and SyncedStore
+        // throws if one object is placed in the tree twice.
+        const position = previousAreaSeason?.gridPosition ?? area.gridPosition
+        const gridPosition = position && { ...position }
         areaSeasons.push(withoutUndefined({
           areaId: area.id,
           rotationGroup,
