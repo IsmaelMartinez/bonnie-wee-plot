@@ -166,7 +166,7 @@ export interface UseAllotmentActions {
   restoreArea: (areaId: string) => void
 
   // v10 care log operations
-  addCareLog: (areaId: string, entry: NewCareLogEntry) => string
+  addCareLog: (areaId: string, entry: NewCareLogEntry, year?: number) => string
   updateCareLog: (areaId: string, entryId: string, updates: Partial<Omit<CareLogEntry, 'id'>>) => void
   removeCareLog: (areaId: string, entryId: string) => void
   getCareLogs: (areaId: string) => CareLogEntry[]

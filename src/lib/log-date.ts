@@ -2,9 +2,9 @@
  * Date helpers for the Quick Log (/log) capture screen.
  *
  * Pure and deterministic so they can be unit-tested and so every care-log entry
- * captured via Quick Log is guaranteed a valid, in-season, non-future
+ * captured via Quick Log is guaranteed a valid, non-future
  * YYYY-MM-DD date — otherwise downstream renderers (e.g. CareLogSection.formatDate)
- * can hit an invalid Date and out-of-season/future dates could skew a season
+ * can hit an invalid Date and future dates could skew a season
  * report. Other care-log entry points (e.g. CareLogSection's manual form) don't
  * route through here.
  */
@@ -29,10 +29,9 @@ export function todayLocalISO(now: Date = new Date()): string {
  * `max`; anything above `max` clamps down to it; anything below `min` clamps up.
  * `max` defaults to today so a lone-arg call still rejects future dates.
  *
- * The Quick Log screen passes the selected season's year bounds so a backdated
- * entry can't be filed into a different season than its date belongs to. The
- * max clamp is applied last, so it always wins over min (a degenerate min > max,
- * e.g. a future season, can never yield a future stored date).
+ * The Quick Log screen passes the start of the earliest season as `min`. The max
+ * clamp is applied last, so a degenerate min > max can never yield a future
+ * stored date.
  * YYYY-MM-DD string comparison is safe for these bound checks.
  */
 export function normalizeLogDate(
