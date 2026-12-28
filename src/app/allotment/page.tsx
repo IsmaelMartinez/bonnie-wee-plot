@@ -7,9 +7,6 @@ import {
   Map,
   AlertTriangle,
   Leaf,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   TreeDeciduous,
   Sprout
@@ -24,6 +21,7 @@ import { ArrowRight } from 'lucide-react'
 import { SHOW_ROTATION_SUGGESTIONS } from '@/config/release-visibility'
 import AllotmentGrid from '@/components/allotment/AllotmentGrid'
 import Dialog, { ConfirmDialog } from '@/components/ui/Dialog'
+import YearPicker from '@/components/allotment/YearPicker'
 import SeasonStatusWidget from '@/components/allotment/SeasonStatusWidget'
 import LastSeasonPanel from '@/components/allotment/LastSeasonPanel'
 import AddPlantingForm from '@/components/allotment/AddPlantingForm'
@@ -134,14 +132,7 @@ function AllotmentPageContent() {
     onMobileArrival: openMobileSheet,
   })
 
-  // Get available years and add next/previous year options
-  // Sort years in ascending order (oldest to newest) for left-to-right timeline
-  const availableYears = getYears().sort((a, b) => a - b)
   const currentYear = new Date().getFullYear()
-  const nextYear = availableYears.length > 0 ? Math.max(...availableYears) + 1 : currentYear
-  const previousYear = availableYears.length > 0 ? Math.min(...availableYears) - 1 : currentYear - 1
-  const canCreateNextYear = !availableYears.includes(nextYear)
-  const canCreatePreviousYear = !availableYears.includes(previousYear)
 
   const selectedPlantings = selectedBedId ? getPlantings(selectedBedId) : []
 
@@ -223,10 +214,6 @@ function AllotmentPageContent() {
     if (selectedBedId) {
       removePlanting(selectedBedId, plantingId)
     }
-  }
-
-  const handleCreateNextYear = () => {
-    createSeason(nextYear, `Planning for ${nextYear} season`)
   }
 
   const handleArchiveArea = (areaId: string) => {
@@ -314,99 +301,16 @@ function AllotmentPageContent() {
         </div>
       )}
 
-      {/* Year Selector */}
+      {/* Season switcher */}
       <div className="max-w-6xl mx-auto px-4 py-4" data-tour="year-selector">
-        <div className="zen-card p-2 sm:p-3">
-          {/* Mobile: Horizontal scroll with compact buttons */}
-          <div className="flex items-center gap-2">
-            {/* Previous button */}
-            <button
-              onClick={() => {
-                const idx = availableYears.indexOf(selectedYear)
-                if (idx > 0) {
-                  selectYear(availableYears[idx - 1])
-                }
-              }}
-              disabled={availableYears.indexOf(selectedYear) <= 0}
-              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-zen hover:bg-zen-stone-100 disabled:opacity-30 disabled:cursor-not-allowed text-zen-stone-500 shrink-0"
-              aria-label="Previous year"
-            >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            {/* Scrollable year list */}
-            <div className="flex-1 overflow-x-auto scrollbar-hide">
-              <div className="flex items-center gap-2 justify-start sm:justify-center min-w-min px-1">
-                {canCreatePreviousYear && (
-                  <button
-                    onClick={() => createSeason(previousYear, `Historical records from ${previousYear}`)}
-                    className="px-3 py-2 min-h-[44px] rounded-zen font-medium bg-zen-stone-100 text-zen-stone-600 hover:bg-zen-stone-200 transition flex items-center gap-1 shrink-0 text-sm"
-                    title={`Add ${previousYear} historical data`}
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span className="hidden sm:inline">{previousYear}</span>
-                    <span className="sm:hidden">{String(previousYear).slice(-2)}</span>
-                  </button>
-                )}
-
-                {availableYears.map(year => (
-                  <div key={year} className="relative group shrink-0">
-                    <button
-                      onClick={() => selectYear(year)}
-                      className={`px-3 sm:px-4 py-2 min-h-[44px] rounded-zen font-medium transition text-sm sm:text-base ${
-                        selectedYear === year
-                          ? 'bg-zen-moss-600 text-white'
-                          : 'bg-zen-stone-100 text-zen-ink-600 hover:bg-zen-stone-200'
-                      }`}
-                    >
-                      {year}
-                    </button>
-                    {/* Delete button - desktop only hover */}
-                    {availableYears.length > 1 && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setYearToDelete(year)
-                        }}
-                        className="absolute -top-3 -right-3 min-w-[44px] min-h-[44px] w-11 h-11 bg-zen-ume-600 text-white rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity flex items-center justify-center text-base hover:bg-zen-ume-700 focus:outline-none focus:ring-2 focus:ring-zen-ume-400 hidden sm:flex"
-                        title={`Delete ${year}`}
-                        aria-label={`Delete year ${year}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                ))}
-
-                {canCreateNextYear && (
-                  <button
-                    onClick={handleCreateNextYear}
-                    className="px-3 py-2 min-h-[44px] rounded-zen font-medium bg-zen-moss-100 text-zen-moss-700 hover:bg-zen-moss-200 transition flex items-center gap-1 shrink-0 text-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span className="hidden sm:inline">{nextYear}</span>
-                    <span className="sm:hidden">{String(nextYear).slice(-2)}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Next button */}
-            <button
-              onClick={() => {
-                const idx = availableYears.indexOf(selectedYear)
-                if (idx < availableYears.length - 1) {
-                  selectYear(availableYears[idx + 1])
-                }
-              }}
-              disabled={availableYears.indexOf(selectedYear) >= availableYears.length - 1}
-              className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-zen hover:bg-zen-stone-100 disabled:opacity-30 disabled:cursor-not-allowed text-zen-stone-500 shrink-0"
-              aria-label="Next year"
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <YearPicker
+          years={getYears()}
+          selectedYear={selectedYear}
+          calendarYear={currentYear}
+          onSelect={selectYear}
+          onCreate={createSeason}
+          onDelete={setYearToDelete}
+        />
 
         {currentSeason?.notes && (
           <p className="text-center text-sm text-zen-stone-500 mt-2">{currentSeason.notes}</p>

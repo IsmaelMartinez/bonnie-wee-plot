@@ -306,6 +306,12 @@ export function useAllotmentPlantings({
     if (!data) return
 
     mutate(store => {
+      // A second tap, or a season another device already synced, must not
+      // add a duplicate: just switch to the one that is there.
+      if (store.seasons.some(s => s.year === year)) {
+        store.state.currentYear = year
+        return
+      }
       const now = new Date().toISOString()
       const previousYear = year - 1
       const previousSeason = store.seasons.find(s => s.year === previousYear)

@@ -98,3 +98,26 @@ describe('useAllotmentPlantings.updatePlanting', () => {
     expect(read()).not.toHaveProperty('expectedHarvestStart')
   })
 })
+
+describe('useAllotmentPlantings.createSeason', () => {
+  it('switches to an existing season instead of adding a duplicate', () => {
+    const { store } = createAllotmentDoc()
+    hydrateFromJson(store, seed({ id: 'p1', plantId: 'carrot' }))
+    const { result } = renderHook(() =>
+      useAllotmentPlantings({
+        data: serializeToJson(store),
+        mutate: (fn) => fn(store),
+        selectedYear: YEAR,
+      })
+    )
+
+    act(() => {
+      result.current.createSeason(YEAR + 1)
+      result.current.createSeason(YEAR + 1)
+    })
+
+    const data = serializeToJson(store)
+    expect(data.seasons.map(s => s.year)).toEqual([YEAR, YEAR + 1])
+    expect(data.currentYear).toBe(YEAR + 1)
+  })
+})
