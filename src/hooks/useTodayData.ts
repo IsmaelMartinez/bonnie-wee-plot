@@ -81,9 +81,10 @@ export function useTodayData(): TodayData {
     addCareLog,
   } = useAllotment({ season: 'calendar' })
 
-  // Current month (1-12 for January-December, matching vegetable database)
-  const currentMonth = useMemo(() => new Date().getMonth() + 1, [])
-  const currentYear = useMemo(() => new Date().getFullYear(), [])
+  // Current month (1-12 for January-December, matching vegetable database).
+  // Read on each render: Today can stay open into a new month or year.
+  const currentMonth = new Date().getMonth() + 1
+  const currentYear = new Date().getFullYear()
 
   // Seasonal phase uses 0-indexed month
   const seasonalPhase = useMemo(() => getSeasonalPhase(currentMonth - 1), [currentMonth])
@@ -141,6 +142,13 @@ export function useTodayData(): TodayData {
   const [dismissedIds, setDismissedIds] = useState(
     () => loadDismissedTaskIds(currentMonth, currentYear)
   )
+  // Dismissals last for one month, so a new month starts with none
+  const period = `${currentYear}-${currentMonth}`
+  const [dismissedPeriod, setDismissedPeriod] = useState(period)
+  if (dismissedPeriod !== period) {
+    setDismissedPeriod(period)
+    setDismissedIds(loadDismissedTaskIds(currentMonth, currentYear))
+  }
 
   const onDismissTask = useCallback((taskId: string) => {
     setDismissedIds(dismissTask(taskId, currentMonth, currentYear))

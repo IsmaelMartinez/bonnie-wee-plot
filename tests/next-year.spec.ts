@@ -118,6 +118,26 @@ test.describe('Planning next year', () => {
     await expect(page.getByRole('dialog')).toBeHidden()
   })
 
+  test('turning a tablet keeps a half-written note', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.goto('/allotment')
+    const bedA = page.locator('[class*="react-grid-item"]').first()
+    const note = page.getByPlaceholder('Enter your note...')
+    await bedA.click()
+    await page.getByRole('button', { name: 'Add note' }).click()
+    await note.fill('Slugs by the path')
+
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(note).toHaveValue('Slugs by the path')
+
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await expect(note).toBeHidden()
+    await bedA.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(note).toHaveValue('Slugs by the path')
+  })
+
   test('Escape closes the planting, not the bed sheet under it', async ({ page }) => {
     await page.goto('/allotment')
     await page.locator('[class*="react-grid-item"]').first().click()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import {
   AlertTriangle,
@@ -103,11 +104,24 @@ function AllotmentPageContent() {
   // Below Tailwind's `lg` there is no room beside the plot, so item details
   // open in a sheet instead of the sidebar.
   useEffect(() => {
-    const check = () => setIsCompact(window.innerWidth < 1024)
+    const check = () => {
+      const compact = window.innerWidth < 1024
+      setIsCompact(compact)
+      if (!compact) setShowSheet(false)
+    }
     check()
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
   }, [])
+
+  // One details panel, rendered into its own element. The sidebar and the sheet
+  // take turns holding that element, so turning a tablet keeps a half-written
+  // note or an open editor.
+  const [detailsHost] = useState(() =>
+    typeof document === 'undefined' ? null : document.createElement('div'))
+  const holdDetails = useCallback((slot: HTMLDivElement | null) => {
+    if (slot && detailsHost) slot.appendChild(detailsHost)
+  }, [detailsHost])
 
   // Handle query parameters for deep linking from other pages — fires once
   // per query value so later resizes/mutations don't clobber the selection.
@@ -396,7 +410,7 @@ function AllotmentPageContent() {
 
           {/* Item details beside the plot; a sheet on narrower screens */}
           <div className="hidden lg:block lg:col-span-1 w-full" data-tour="item-detail">
-            {!isCompact && details}
+            {!isCompact && <div ref={holdDetails} />}
           </div>
         </div>
       </div>
@@ -411,8 +425,9 @@ function AllotmentPageContent() {
         variant="bottom-sheet"
         closeOnOutsideClick
       >
-        {details}
+        <div ref={holdDetails} />
       </Dialog>
+      {detailsHost && createPortal(details, detailsHost)}
 
       {/* Add Planting Dialog - Accessible */}
       <Dialog

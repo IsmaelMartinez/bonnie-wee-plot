@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { useTodayData } from '@/hooks/useTodayData'
 import { SEASONAL_PHASES } from '@/lib/seasons'
 
@@ -14,6 +14,7 @@ vi.mock('@/lib/task-generator', () => ({
 }))
 
 import { useAllotment } from '@/hooks/useAllotment'
+import { generateTasksForMonth, type GeneratedTask } from '@/lib/task-generator'
 
 const mockUseAllotment = useAllotment as ReturnType<typeof vi.fn>
 
@@ -49,6 +50,22 @@ describe('useTodayData', () => {
     const { result } = renderHook(() => useTodayData())
 
     expect(result.current.currentMonth).toBe(7) // July
+  })
+
+  it('moves on to the new month and year while the page stays open', () => {
+    vi.setSystemTime(new Date(2025, 11, 31, 22))
+    mockUseAllotment.mockReturnValue({ ...defaultMock, getTasksForMonth: () => [], getAllAreas: () => [], data: { meta: {}, seasons: [], varieties: [] } })
+    vi.mocked(generateTasksForMonth).mockReturnValue([{ id: 't1' }] as GeneratedTask[])
+    const { result, rerender } = renderHook(() => useTodayData())
+    act(() => result.current.onDismissTask('t1'))
+    expect(result.current.dismissedTasks).toHaveLength(1)
+
+    vi.setSystemTime(new Date(2026, 0, 1, 9))
+    rerender()
+    expect(result.current.currentMonth).toBe(1)
+    expect(result.current.currentYear).toBe(2026)
+    expect(result.current.dismissedTasks).toHaveLength(0)
+    vi.mocked(generateTasksForMonth).mockReturnValue([])
   })
 
   it('should return correct seasonal phase for current month', () => {

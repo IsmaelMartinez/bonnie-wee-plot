@@ -43,6 +43,7 @@ function LoadingSkeleton() {
 export default function TodayDashboard() {
   const {
     currentMonth,
+    currentYear,
     seasonalPhase,
     customTasks,
     maintenanceTasks,
@@ -107,8 +108,8 @@ export default function TodayDashboard() {
   }
 
   const focus = useMemo(
-    () => (data ? getSeasonFocus(data, currentMonth, new Date().getFullYear()) : null),
-    [data, currentMonth]
+    () => (data ? getSeasonFocus(data, currentMonth, currentYear) : null),
+    [data, currentMonth, currentYear]
   )
 
   const season = getCurrentSeason(currentMonth - 1) // useTodayData returns 1-indexed month
