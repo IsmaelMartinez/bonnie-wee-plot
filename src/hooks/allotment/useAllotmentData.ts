@@ -83,7 +83,8 @@ export interface UseAllotmentDataReturn {
 
 export function useAllotmentData({ season = 'planning' }: UseAllotmentOptions = {}): UseAllotmentDataReturn {
   const [planningYear, setSelectedYear] = useState<number>(new Date().getFullYear())
-  const selectedYear = season === 'calendar' ? new Date().getFullYear() : planningYear
+  const calendarYear = new Date().getFullYear()
+  const selectedYear = season === 'calendar' ? calendarYear : planningYear
 
   // Canonical local engine: the Yjs doc backed by IndexedDB.
   const yjs = useYjsDoc()
@@ -157,14 +158,16 @@ export function useAllotmentData({ season = 'planning' }: UseAllotmentOptions = 
   // year forward first. That snapshot only arrives after IndexedDB has synced
   // (and any first-run seed has run), so the rollover never writes into an
   // empty doc. Read the live doc afterwards: another consumer in this tab may
-  // already have rolled it forward.
-  const initializedRef = useRef(false)
+  // already have rolled it forward. Runs again if the page is still open when
+  // the year changes, leaving the year the user was looking at alone.
+  const rolledYearRef = useRef<number | null>(null)
   useEffect(() => {
-    if (!yjs.data || initializedRef.current) return
-    initializedRef.current = true
+    if (!yjs.data || rolledYearRef.current === calendarYear) return
+    const isFirstLoad = rolledYearRef.current === null
+    rolledYearRef.current = calendarYear
     rollForwardToThisYear()
-    setSelectedYear(getSnapshot()?.currentYear ?? yjs.data.currentYear)
-  }, [yjs.data, getSnapshot, rollForwardToThisYear])
+    if (isFirstLoad) setSelectedYear(getSnapshot()?.currentYear ?? yjs.data.currentYear)
+  }, [yjs.data, calendarYear, getSnapshot, rollForwardToThisYear])
 
   // Local-save indicator. `y-indexeddb` persists each doc update
   // near-immediately, so a mutation is effectively saved the moment the

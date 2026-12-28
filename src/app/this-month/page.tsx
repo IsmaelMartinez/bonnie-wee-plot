@@ -76,6 +76,7 @@ function formatDateRange(startDate?: string, endDate?: string): string | null {
 
 // Personalized planting card
 function PersonalizedPlanting({
+  year,
   bedId,
   bedName,
   plantingId,
@@ -87,6 +88,7 @@ function PersonalizedPlanting({
   isClickable,
   hasSeeds
 }: {
+  year: number
   bedId: string
   bedName: string
   plantingId?: string
@@ -127,7 +129,7 @@ function PersonalizedPlanting({
   if (isClickable && plantingId) {
     return (
       <Link
-        href={`/allotment?bed=${bedId}&planting=${plantingId}`}
+        href={`/allotment?year=${year}&bed=${bedId}&planting=${plantingId}`}
         className="block hover:opacity-90 transition"
       >
         {content}
@@ -177,7 +179,7 @@ export default function ThisMonthPage() {
   const [showCalendar, setShowCalendar] = useState(false)
 
   // Load allotment data for personalization
-  const { data: allotmentData, currentSeason, isLoading, getAreasByKind } = useAllotment({ season: 'calendar' })
+  const { data: allotmentData, currentSeason, selectedYear, isLoading, getAreasByKind } = useAllotment({ season: 'calendar' })
 
   // Auto-select current month on page load
   useEffect(() => {
@@ -412,7 +414,7 @@ export default function ThisMonthPage() {
                 <h3 className="font-display text-zen-ink-800">Your Garden in {data.month}</h3>
               </div>
               <Link
-                href="/allotment"
+                href={`/allotment?year=${selectedYear}`}
                 className="text-sm text-zen-moss-600 hover:text-zen-moss-700"
               >
                 View All →
@@ -431,6 +433,7 @@ export default function ThisMonthPage() {
                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
                       {personalizedData.harvestNow.map((p) => (
                         <PersonalizedPlanting
+                          year={selectedYear}
                           key={p.id}
                           bedId={p.areaId}
                           bedName={p.areaName}
@@ -459,6 +462,7 @@ export default function ThisMonthPage() {
                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
                       {personalizedData.sowThisMonth.map((p) => (
                         <PersonalizedPlanting
+                          year={selectedYear}
                           key={p.id}
                           bedId={p.areaId}
                           bedName={p.areaName}
@@ -492,6 +496,7 @@ export default function ThisMonthPage() {
                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
                       {personalizedData.growing.map((p) => (
                         <PersonalizedPlanting
+                          year={selectedYear}
                           key={p.id}
                           bedId={p.areaId}
                           bedName={p.areaName}
@@ -538,7 +543,7 @@ export default function ThisMonthPage() {
 
         {!isLoading && !hasAnyPlantings && (
           <p className="mb-6 text-sm text-zen-stone-600">
-            <Link href="/allotment" className="text-zen-moss-700 underline">Add what you grow</Link>{' '}
+            <Link href={`/allotment?year=${selectedYear}`} className="text-zen-moss-700 underline">Add what you grow</Link>{' '}
             and this page will pick out your own jobs for the month.
           </p>
         )}

@@ -83,6 +83,63 @@ test.describe('Planning next year', () => {
     await expect(page.getByRole('button', { name: /^Pea/ })).toBeHidden()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: /logged in Bed A/i })).toBeVisible()
+
+    // Read the document back: the confirmation alone says nothing about the year
+    const logged = await page.evaluate(() =>
+      window.__bwpTest?.snapshot()?.seasons
+        .filter(s => s.areas.some(a => a.careLogs?.length))
+        .map(s => s.year))
+    expect(logged).toEqual([lastYear])
+  })
+
+  test('a date before the first season is refused, not moved', async ({ page }) => {
+    await page.goto('/log')
+    await page.getByRole('button', { name: /Bed A/ }).click()
+    await page.getByRole('button', { name: 'Note', exact: true }).click()
+    await page.getByLabel('When').fill(`${thisYear - 6}-06-15`)
+    await expect(page.getByText(`There are no records for ${thisYear - 6}`)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  })
+
+  test('a year link is used once, so a later choice survives a reload', async ({ page }) => {
+    await page.goto(`/allotment?year=${nextYear}`)
+    await expect(page.getByRole('button', { name: String(nextYear), exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/\/allotment$/)
+    await page.getByRole('button', { name: String(thisYear), exact: true }).click()
+    await page.reload()
+    await expect(page.getByRole('button', { name: String(thisYear), exact: true })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('tapping outside closes the bed sheet', async ({ page }) => {
+    await page.goto('/allotment')
+    await page.locator('[class*="react-grid-item"]').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.mouse.click(180, 20)
+    await expect(page.getByRole('dialog')).toBeHidden()
+  })
+
+  test('Escape closes the planting, not the bed sheet under it', async ({ page }) => {
+    await page.goto('/allotment')
+    await page.locator('[class*="react-grid-item"]').first().click()
+    const sheet = page.getByRole('dialog', { name: /Bed A in/ })
+    await sheet.getByRole('button', { name: /View details for Pea/ }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(2)
+    // An edit re-renders the page beneath, which re-registers both key handlers
+    await page.getByRole('dialog').last().getByRole('tab', { name: 'Dates' }).click()
+    await page.getByLabel('Sow Method').selectOption({ index: 1 })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(sheet).toBeVisible()
+  })
+
+  test('This Month opens this year\'s beds while next year is being planned', async ({ page }) => {
+    await page.goto('/allotment')
+    await page.getByRole('button', { name: `Plan ${nextYear}` }).click()
+    await expect(page.getByRole('button', { name: String(nextYear), exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    await page.goto('/this-month')
+    await page.getByRole('link', { name: 'View All' }).click()
+    await expect(page.getByRole('button', { name: String(thisYear), exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('brings this year\'s seeds over in one tap', async ({ page }) => {
@@ -91,5 +148,9 @@ test.describe('Planning next year', () => {
     await page.getByRole('button', { name: 'Expand all' }).click()
     await expect(page.getByText('Kelvedon Wonder')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Need', exact: true })).toBeVisible()
+
+    // Still there without the link, before the season itself is started
+    await page.goto('/seeds')
+    await expect(page.getByRole('button', { name: String(nextYear), exact: true })).toBeVisible()
   })
 })

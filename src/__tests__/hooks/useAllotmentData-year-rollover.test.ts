@@ -201,6 +201,24 @@ describe('useAllotmentData year rollover', () => {
     expect(result.current.today.currentSeason?.year).toBe(2026)
   })
 
+  it('starts the new season when a page is left open over New Year', async () => {
+    await persistDocToIndexedDB()
+
+    vi.setSystemTime(new Date('2026-12-31T22:00:00'))
+    const { result, rerender } = renderHook(() => ({
+      plot: useAllotmentData(),
+      today: useAllotmentData({ season: 'calendar' }),
+    }))
+    await waitFor(() => expect(result.current.today.currentSeason?.year).toBe(2026))
+
+    vi.setSystemTime(new Date('2027-01-01T09:00:00'))
+    rerender()
+    await waitFor(() => expect(result.current.today.currentSeason?.year).toBe(2027))
+    expect(result.current.today.data!.seasons.filter(s => s.year === 2027)).toHaveLength(1)
+    // The plot stays on the year the user was looking at
+    expect(result.current.plot.selectedYear).toBe(2026)
+  })
+
   it('creates exactly one 2027 season when several consumers mount together', async () => {
     await persistDocToIndexedDB()
 

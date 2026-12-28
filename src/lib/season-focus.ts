@@ -77,7 +77,13 @@ export function getSeasonFocus(data: AllotmentData, month: number, year: number)
         planYear,
         title: `Look back, then plan ${planYear}`,
         steps: [
-          { label: `Look back at ${planYear - 1}`, detail: 'What worked, what didn’t', href: `/season-review?year=${planYear - 1}` },
+          {
+            label: `Look back at ${planYear - 1}`,
+            detail: 'What worked, what didn’t',
+            href: `/season-review?year=${planYear - 1}`,
+            // Once planning is under way, planning is the step to lead with
+            done: !!data.seasons.find(s => s.year === planYear)?.areas.some(a => a.plantings.length > 0),
+          },
           bedsStep(data, planYear, `Plan your ${planYear} beds`),
           seedsStep(data, planYear),
         ],

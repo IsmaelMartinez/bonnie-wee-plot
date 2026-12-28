@@ -126,13 +126,21 @@ function AllotmentPageContent() {
   const yearFromQuery = Number(searchParams.get('year'))
   const handledYearRef = useRef<number | null>(null)
   useEffect(() => {
-    if (isLoading || !yearFromQuery || handledYearRef.current === yearFromQuery) return
+    if (!yearFromQuery) {
+      handledYearRef.current = null
+      return
+    }
+    if (isLoading || handledYearRef.current === yearFromQuery) return
     handledYearRef.current = yearFromQuery
     if (getYears().includes(yearFromQuery)) {
       selectYear(yearFromQuery)
     } else if (yearFromQuery === new Date().getFullYear() + 1) {
       createSeason(yearFromQuery)
     }
+    // Used once: a reload must not undo a later choice or bring back a deleted year
+    const url = new URL(window.location.href)
+    url.searchParams.delete('year')
+    window.history.replaceState(null, '', url)
   }, [yearFromQuery, isLoading, getYears, selectYear, createSeason])
 
   const selectedPlantings = selectedBedId ? getPlantings(selectedBedId) : []
@@ -401,6 +409,7 @@ function AllotmentPageContent() {
         title={selectedArea ? `${selectedArea.name} in ${selectedYear}` : ''}
         maxWidth="lg"
         variant="bottom-sheet"
+        closeOnOutsideClick
       >
         {details}
       </Dialog>

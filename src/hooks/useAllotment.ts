@@ -149,7 +149,7 @@ export interface UseAllotmentActions {
   toggleHaveSeedsForYear: (varietyId: string, year: number) => void
   hasSeedsForYear: (varietyId: string, year: number) => boolean
   removeVarietyFromYear: (varietyId: string, year: number) => void
-  addVarietyToYear: (varietyId: string, year: number, status?: SeedStatus) => void
+  addVarietiesToYear: (varietyIds: string[], year: number, status?: SeedStatus) => void
   getSuppliers: () => string[]
   getTotalSpendForYear: (year: number) => number
   getAvailableVarietyYears: () => number[]
@@ -253,7 +253,7 @@ export function useAllotment(options?: UseAllotmentOptions): UseAllotmentReturn 
     toggleHaveSeedsForYear,
     hasSeedsForYear,
     removeVarietyFromYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     getSuppliers,
     getTotalSpendForYear,
     getAvailableVarietyYears,
@@ -420,7 +420,7 @@ export function useAllotment(options?: UseAllotmentOptions): UseAllotmentReturn 
     toggleHaveSeedsForYear,
     hasSeedsForYear,
     removeVarietyFromYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     getSuppliers,
     getTotalSpendForYear,
     getAvailableVarietyYears,

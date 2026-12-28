@@ -80,7 +80,7 @@ function SeedsPageContent() {
     unarchiveVariety,
     removeVariety,
     toggleHaveSeedsForYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     removeVarietyFromYear,
     getYears,
     getActiveVarieties,
@@ -89,12 +89,13 @@ function SeedsPageContent() {
   const searchParams = useSearchParams()
   const vegetableFilter = searchParams.get('vegetable')
 
-  // Next year can be linked to (?year=) before its season has been started
+  // Next year shows before its season is started once it is linked to (?year=) or has seeds
   const requestedYear = Number(searchParams.get('year'))
   const seasonYears = getYears()
-  const canAddRequested =
-    requestedYear === new Date().getFullYear() + 1 && !seasonYears.includes(requestedYear)
-  const availableYears = [...seasonYears, ...(canAddRequested ? [requestedYear] : [])]
+  const nextYear = new Date().getFullYear() + 1
+  const addNextYear = !seasonYears.includes(nextYear) &&
+    (requestedYear === nextYear || !!data?.varieties?.some(v => v.seedsByYear && nextYear in v.seedsByYear))
+  const availableYears = [...seasonYears, ...(addNextYear ? [nextYear] : [])]
     .sort((a, b) => b - a)
 
   // Until a year is picked, follow the link that brought us here, else the latest
@@ -416,7 +417,7 @@ function SeedsPageContent() {
                       Start from what you had in {previous.year}, then remove what you don&apos;t want.
                     </p>
                     <button
-                      onClick={() => previous.varieties.forEach(v => addVarietyToYear(v.id, selectedYear))}
+                      onClick={() => addVarietiesToYear(previous.varieties.map(v => v.id), selectedYear)}
                       className="zen-btn-primary"
                     >
                       <Plus className="w-4 h-4" />
@@ -513,7 +514,7 @@ function SeedsPageContent() {
                                             key={year}
                                             onClick={() => {
                                               if (!alreadyTracked) {
-                                                addVarietyToYear(v.id, year, 'none')
+                                                addVarietiesToYear([v.id], year)
                                               }
                                               setYearMenuOpen(null)
                                             }}

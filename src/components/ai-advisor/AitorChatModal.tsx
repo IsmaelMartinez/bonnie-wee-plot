@@ -96,6 +96,9 @@ export default function AitorChatModal() {
 
   // Tool calling state
   const [pendingToolCalls, setPendingToolCalls] = useState<ToolCall[] | null>(null)
+  // The season the pending changes were asked about. The plot's year can change
+  // before they are confirmed, and they must not follow it.
+  const pendingYearRef = useRef<number | null>(null)
   const [isExecutingTools, setIsExecutingTools] = useState(false)
 
   // Toast notification state
@@ -248,6 +251,7 @@ export default function AitorChatModal() {
       // Check if AI wants to call tools
       if (data.type === 'tool_calls' && data.tool_calls && data.tool_calls.length > 0) {
         const toolCalls = data.tool_calls
+        pendingYearRef.current = selectedYear
         setPendingToolCalls(toolCalls)
 
         const explanationLines = toolCalls.map(tc => `- ${formatToolCallForUser(tc)}`)
@@ -296,7 +300,7 @@ export default function AitorChatModal() {
     } finally {
       setIsLoading(false)
     }
-  }, [messages, token, userLocation, allotmentData, allotmentContext, setMessages])
+  }, [messages, token, userLocation, allotmentData, allotmentContext, selectedYear, setMessages])
 
   // Handle initial message from context
   useEffect(() => {
@@ -358,7 +362,7 @@ export default function AitorChatModal() {
       // the whole document.
       const results: ToolResult[] = []
       mutate(store => {
-        results.push(...executeToolCalls(pendingToolCalls, store, selectedYear))
+        results.push(...executeToolCalls(pendingToolCalls, store, pendingYearRef.current ?? selectedYear))
       })
       if (results.length === 0) {
         throw new Error('Your garden data is not loaded yet')

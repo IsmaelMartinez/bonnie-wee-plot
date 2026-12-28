@@ -150,9 +150,9 @@ Updated 2026-12-20 after the dependency and simplification uplift (WP-21). GitHu
 | 11 | ready (02 and 10 merged) | |
 | 12, 13 | blocked by 11, then 12 (13's other dependency, 01, is settled) | |
 | 14 | done (2026-12-28) | |
-| 15 | blocked by 14 | |
+| 15 | ready (14 done) | |
 | 16 | ready; the Seeds default year (D6) is done | |
-| 17 | blocked by 14 (03 merged) | |
+| 17 | ready (03 merged, 14 done) | |
 | 18 | ready (03 merged) | |
 | 19 | ready (09 merged) | |
 | 20 | partial: lib, services and api unit tests run in Node (#714); the shared fixtures, the direct hook tests, `ai-advisor.spec.ts` and the coverage recheck are still open | #714 |

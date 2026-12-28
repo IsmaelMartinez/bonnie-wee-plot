@@ -43,7 +43,8 @@ describe('season focus', () => {
       { id: 'v2', plantId: 'leek', name: 'Musselburgh', seedsByYear: { 2027: 'have' } },
     ]
     const half = plot({ varieties, seasons: [{ year: 2027, areas: [{ areaId: 'a', plantings: planting }] }] })
-    const [, beds, seeds] = getSeasonFocus(half, 12, 2026).steps
+    const [lookBack, beds, seeds] = getSeasonFocus(half, 12, 2026).steps
+    expect(lookBack.done).toBe(true)
     expect(beds).toMatchObject({ detail: '1 of 2 beds planned', done: false })
     expect(seeds).toMatchObject({ detail: '1 to order', done: false, href: '/seeds?year=2027' })
   })

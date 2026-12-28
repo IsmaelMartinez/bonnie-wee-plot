@@ -106,7 +106,9 @@ export default function QuickLogPage() {
   const todayStr = today()
   const years = data?.seasons.map(s => s.year) ?? []
   const minDate = years.length > 0 ? `${Math.min(...years)}-01-01` : undefined
-  const logDate = normalizeLogDate(date, todayStr, minDate)
+  // Not clamped to minDate: a date before the first season must reach the
+  // hasSeason check below, not be moved into a year it did not happen in.
+  const logDate = normalizeLogDate(date, todayStr)
   const logYear = Number(logDate.slice(0, 4))
   const hasSeason = years.includes(logYear)
 

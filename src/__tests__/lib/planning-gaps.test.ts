@@ -67,4 +67,17 @@ describe('getPlanningGaps', () => {
   it('treats every bed as empty when the season does not exist yet', () => {
     expect(getPlanningGaps(plot(), 2028).emptyBeds).toHaveLength(4)
   })
+
+  it('counts a bed with a standing perennial as planted', () => {
+    const data = plot()
+    const bed = data.layout.areas.find(a => a.id === 'asparagus')!
+    const isEmpty = () => getPlanningGaps(data, 2027).emptyBeds.some(b => b.area.id === 'asparagus')
+    expect(isEmpty()).toBe(true)
+    bed.primaryPlant = { plantId: 'asparagus', plantedYear: 2020, status: 'productive' }
+    expect(isEmpty()).toBe(false)
+    bed.primaryPlant = { plantId: 'asparagus', plantedYear: 2020, status: 'removed' }
+    expect(isEmpty()).toBe(true)
+    bed.primaryPlant = { plantId: 'asparagus', plantedYear: 2028 }
+    expect(isEmpty()).toBe(true)
+  })
 })

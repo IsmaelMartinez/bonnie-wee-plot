@@ -83,15 +83,6 @@ export const tourDefinitions: Record<TourId, TourDefinition> = {
         },
       },
       {
-        element: '[data-tour="planting-calendar"]',
-        popover: {
-          title: 'Planting Calendar',
-          description: 'A visual timeline of your plantings showing sow and harvest windows. Click month headers to jump to that month.',
-          side: 'bottom',
-          align: 'center',
-        },
-      },
-      {
         element: '[data-tour="month-overview"]',
         popover: {
           title: 'Monthly Focus',
@@ -105,6 +96,15 @@ export const tourDefinitions: Record<TourId, TourDefinition> = {
         popover: {
           title: 'Your Plantings',
           description: 'Once you add plants in the Allotment section, you\'ll see personalised info here about what might be ready.',
+          side: 'bottom',
+          align: 'center',
+        },
+      },
+      {
+        element: '[data-tour="planting-calendar"]',
+        popover: {
+          title: 'Planting Calendar',
+          description: 'Open this for a timeline of your plantings, with their sow and harvest windows.',
           side: 'bottom',
           align: 'center',
         },

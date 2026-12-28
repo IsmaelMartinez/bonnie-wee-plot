@@ -74,7 +74,7 @@ export default function Navigation() {
       <div className="container mx-auto px-4">
         <nav className="flex items-center justify-between h-16" role="navigation" aria-label="Main navigation">
           {/* Logo and Allotment Name */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 min-w-0">
             {isEditingName ? (
               <>
                 <span className="text-2xl" aria-hidden="true">
@@ -86,7 +86,7 @@ export default function Navigation() {
                   onChange={(e) => setNameInput(e.target.value)}
                   onBlur={handleSaveName}
                   onKeyDown={handleNameKeyDown}
-                  className="font-display text-xl tracking-tight text-zen-ink-800 border-b-2 border-zen-moss-500 bg-transparent outline-none px-1 max-w-[200px] ml-1"
+                  className="font-display text-xl tracking-tight text-zen-ink-800 border-b-2 border-zen-moss-500 bg-transparent outline-none px-1 w-full max-w-[200px] min-w-0 ml-1"
                   autoFocus
                   aria-label="Allotment name"
                 />
@@ -116,7 +116,7 @@ export default function Navigation() {
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <div className="hidden md:flex items-center gap-1 mr-2">
               {NAV_SECTIONS.map(section => {
                 const active = section === activeSection

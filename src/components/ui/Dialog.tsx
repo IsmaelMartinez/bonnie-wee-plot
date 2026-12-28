@@ -28,6 +28,7 @@ interface DialogProps {
   title: string
   description?: string
   children: ReactNode
+  /** Off by default, so a stray tap cannot throw away a half-filled form */
   closeOnOutsideClick?: boolean
   showCloseButton?: boolean
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
@@ -53,7 +54,7 @@ export default function Dialog({
   title,
   description,
   children,
-  closeOnOutsideClick = true,
+  closeOnOutsideClick = false,
   showCloseButton = true,
   maxWidth = 'md',
   fullContent = false,
@@ -127,6 +128,8 @@ export default function Dialog({
   // Keyboard event handlers
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (!isOpen || !dialogRef.current || openDialogs.at(-1) !== token) return
+    // Closing a nested dialog on this same key press makes its parent topmost
+    if (e.defaultPrevented) return
 
     // Escape key closes dialog
     if (e.key === 'Escape') {
@@ -199,12 +202,12 @@ export default function Dialog({
         className={`fixed inset-0 bg-black/50 z-[100] transition-opacity duration-300 ${
           useBottomSheet ? 'animate-fade-in' : ''
         }`}
-        onClick={handleBackdropClick}
         aria-hidden="true"
       />
 
-      {/* Centering/positioning wrapper */}
+      {/* Centering/positioning wrapper. It covers the backdrop, so it takes the outside clicks. */}
       <div
+        onClick={handleBackdropClick}
         className={`relative z-[101] flex min-h-full ${
           useBottomSheet
             ? 'items-end justify-center p-0'

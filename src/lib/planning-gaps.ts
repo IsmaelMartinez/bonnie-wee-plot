@@ -23,6 +23,13 @@ export interface PlanningGaps {
   emptyBeds: EmptyBed[]
 }
 
+/** A perennial recorded on the bed itself needs no planting row each year. */
+function hasStandingPlant({ primaryPlant }: Area, year: number): boolean {
+  return !!primaryPlant?.plantId
+    && primaryPlant.status !== 'removed'
+    && (primaryPlant.plantedYear ?? year) <= year
+}
+
 export function getPlanningGaps(data: AllotmentData, year: number): PlanningGaps {
   const season = data.seasons.find(s => s.year === year)
   const lastSeason = data.seasons.find(s => s.year === year - 1)
@@ -37,7 +44,7 @@ export function getPlanningGaps(data: AllotmentData, year: number): PlanningGaps
   const emptyBeds: EmptyBed[] = []
   for (const area of beds) {
     const areaSeason = season?.areas.find(a => a.areaId === area.id)
-    if (areaSeason?.plantings.length) continue
+    if (areaSeason?.plantings.length || hasStandingPlant(area, year)) continue
 
     let suggestions: NewPlanting[] = []
     let rotationGroup: RotationGroup | undefined

@@ -54,7 +54,8 @@ export interface UseAllotmentVarietiesReturn {
   toggleHaveSeedsForYear: (varietyId: string, year: number) => void
   hasSeedsForYear: (varietyId: string, year: number) => boolean
   removeVarietyFromYear: (varietyId: string, year: number) => void
-  addVarietyToYear: (varietyId: string, year: number, status?: SeedStatus) => void
+  /** Adds them all in one write, however many there are. */
+  addVarietiesToYear: (varietyIds: string[], year: number, status?: SeedStatus) => void
 
   // Supplier and stats
   getSuppliers: () => string[]
@@ -198,13 +199,13 @@ export function useAllotmentVarieties({
     })
   }, [data, mutate])
 
-  const addVarietyToYearData = useCallback((varietyId: string, year: number, status: SeedStatus = 'none') => {
+  const addVarietiesToYearData = useCallback((varietyIds: string[], year: number, status: SeedStatus = 'none') => {
     if (!data) return
 
     mutate(store => {
-      const v = store.varieties.find(x => x.id === varietyId)
-      if (!v) return
-      v.seedsByYear = { ...v.seedsByYear, [year]: status }
+      for (const v of store.varieties) {
+        if (varietyIds.includes(v.id)) v.seedsByYear = { ...v.seedsByYear, [year]: status }
+      }
       store.meta.updatedAt = new Date().toISOString()
     })
   }, [data, mutate])
@@ -255,7 +256,7 @@ export function useAllotmentVarieties({
     toggleHaveSeedsForYear: toggleHaveSeedsForYearData,
     hasSeedsForYear: hasSeedsForYearData,
     removeVarietyFromYear: removeVarietyFromYearData,
-    addVarietyToYear: addVarietyToYearData,
+    addVarietiesToYear: addVarietiesToYearData,
 
     // Supplier and stats
     getSuppliers: getSuppliersData,
