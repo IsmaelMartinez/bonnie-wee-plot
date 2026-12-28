@@ -10,8 +10,8 @@
  * Yjs/IndexedDB store, which is already offline-first — no signal needed;
  * it syncs when the allotment gets a bar of reception.
  *
- * Observations and harvests are stored as CareLogEntry rows on the current
- * season (schema v23). Nothing here computes agronomy — capture only.
+ * Observations and harvests are stored as CareLogEntry rows on the season
+ * their date falls in (schema v23). Nothing here computes agronomy — capture only.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -27,10 +27,8 @@ import {
   AlertTriangle,
   StickyNote,
   Flower2,
-  BookOpenCheck,
   Camera,
   Check,
-  ChevronLeft,
   ClipboardList,
   MapPin,
 } from 'lucide-react'
@@ -38,6 +36,7 @@ import { useAllotment } from '@/hooks/useAllotment'
 import { getVegetableById } from '@/lib/vegetable-database'
 import type { CareLogType, NewCareLogEntry, ObservationSeverity } from '@/types/unified-allotment'
 import type { Area } from '@/types/unified-allotment'
+import { getPlantingsForArea } from '@/services/planting-operations'
 import { normalizeLogDate, todayLocalISO } from '@/lib/log-date'
 
 interface EventConfig {
@@ -78,13 +77,12 @@ const today = todayLocalISO
 
 export default function QuickLogPage() {
   const {
+    data,
     isLoading,
     currentSeason,
-    selectedYear,
     getAllAreas,
-    getPlantings,
     addCareLog,
-  } = useAllotment()
+  } = useAllotment({ season: 'calendar' })
 
   const [bedId, setBedId] = useState<string | null>(null)
   const [event, setEvent] = useState<EventConfig | null>(null)
@@ -102,40 +100,23 @@ export default function QuickLogPage() {
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const flashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // A logged entry is filed into selectedYear's season (via addCareLog), so the
-  // date must fall in that year — otherwise a backdated entry misfiles into a
-  // season it doesn't belong to. Bound the picker (and the stored value) to
-  // [Jan 1, min(today, Dec 31)] of the selected year. Computed per render (not
-  // memoized) so today() stays current if the page is left open past midnight.
+  // An entry is filed into the season its date falls in, so last year's gaps can
+  // be filled just by picking a date. Computed per render (not memoized) so
+  // today() stays current if the page is left open past midnight.
   const todayStr = today()
-  const seasonMin = `${selectedYear}-01-01`
-  const yearEnd = `${selectedYear}-12-31`
-  const seasonMax = todayStr < yearEnd ? todayStr : yearEnd
-
-  // selectedYear is the app-wide active season (shared with the rest of the app,
-  // persisted as currentYear). /log follows it for consistency, but if it's not
-  // the current calendar year — because the user left the active year on a past
-  // season elsewhere — say so, so entries aren't filed into the wrong season
-  // unnoticed. Derive the calendar year from the same value the dates use.
-  const calendarYear = Number(todayStr.slice(0, 4))
-  // Logging into a past season is valid (backfilling last year's log). Logging
-  // into a *future* season isn't — the events haven't happened, and there's no
-  // valid in-season, non-future date to store, so block it rather than clamp a
-  // date into a season it doesn't belong to.
-  const isFutureSeason = selectedYear > calendarYear
-  const isPastSeason = selectedYear < calendarYear
+  const years = data?.seasons.map(s => s.year) ?? []
+  const minDate = years.length > 0 ? `${Math.min(...years)}-01-01` : undefined
+  // Not clamped to minDate: a date before the first season must reach the
+  // hasSeason check below, not be moved into a year it did not happen in.
+  const logDate = normalizeLogDate(date, todayStr)
+  const logYear = Number(logDate.slice(0, 4))
+  const hasSeason = years.includes(logYear)
 
   // Clear a pending flash timeout on unmount so it never fires on an
   // unmounted component.
   useEffect(() => () => {
     if (flashTimeout.current) clearTimeout(flashTimeout.current)
   }, [])
-
-  // Keep the picked date inside the selected season's bounds (e.g. after the
-  // selected year changes) so the field never shows an out-of-season value.
-  useEffect(() => {
-    setDate(d => normalizeLogDate(d, seasonMax, seasonMin))
-  }, [seasonMin, seasonMax])
 
   // Beds that can hold plantings, with the active ones (something planted this
   // season) surfaced first so the muddy-thumb path lands on the right bed fast.
@@ -149,11 +130,10 @@ export default function QuickLogPage() {
     })
   }, [getAllAreas, currentSeason])
 
-  // Plantings in the chosen bed this season — lets an observation name a crop.
-  const bedPlantings = useMemo(() => {
-    if (!bedId) return []
-    return getPlantings(bedId) ?? []
-  }, [bedId, getPlantings])
+  // What was growing in the chosen bed that season — lets an observation name a crop.
+  const bedPlantings = data && bedId ? getPlantingsForArea(data, logYear, bedId) : []
+  // A crop picked before the date moved to another season no longer applies.
+  const cropId = bedPlantings.some(p => p.id === plantingId) ? plantingId : null
 
   const selectedBed = beds.find(b => b.id === bedId) ?? null
 
@@ -167,21 +147,19 @@ export default function QuickLogPage() {
   }
 
   const handleSave = () => {
-    if (!bedId || !event || !currentSeason || isFutureSeason) return
+    if (!bedId || !event || !hasSeason) return
 
-    const normalizedDate = normalizeLogDate(date, seasonMax, seasonMin)
-    // Keep the picker in sync with what actually gets stored, so a clamped or
-    // corrected date isn't silently different from what the field shows.
-    if (normalizedDate !== date) setDate(normalizedDate)
+    // Show what was stored if the typed date had to be corrected.
+    if (logDate !== date) setDate(logDate)
 
     const entry: NewCareLogEntry = {
       type: event.type,
-      date: normalizedDate,
+      date: logDate,
     }
     const trimmed = note.trim()
     if (trimmed) entry.description = trimmed
     if (event.needsSeverity) entry.severity = severity
-    if (plantingId) entry.plantingId = plantingId
+    if (cropId) entry.plantingId = cropId
     if (event.isHarvest) {
       const qty = parseFloat(quantity)
       if (!Number.isNaN(qty) && qty > 0) {
@@ -190,10 +168,10 @@ export default function QuickLogPage() {
       }
     }
 
-    addCareLog(bedId, entry)
+    addCareLog(bedId, entry, logYear)
 
-    const cropName = plantingId
-      ? getVegetableById(bedPlantings.find(p => p.id === plantingId)?.plantId ?? '')?.name
+    const cropName = cropId
+      ? getVegetableById(bedPlantings.find(p => p.id === cropId)?.plantId ?? '')?.name
       : undefined
     setSavedFlash(`${event.label}${cropName ? ` · ${cropName}` : ''} logged in ${selectedBed?.name ?? 'bed'}`)
     // Reset the flash timer on each save so a rapid second save doesn't get its
@@ -219,21 +197,7 @@ export default function QuickLogPage() {
             <ClipboardList className="w-6 h-6 text-zen-moss-600" />
             <h1 className="text-zen-ink-900">Quick Log</h1>
           </div>
-          <p className="text-zen-stone-500">
-            Tap a bed, tap what happened. {selectedYear} season.
-          </p>
-          {isPastSeason && (
-            <div
-              role="note"
-              className="mt-2 flex items-start gap-2 rounded-zen bg-zen-kitsune-50 border border-zen-kitsune-200 px-3 py-2 text-xs text-zen-kitsune-800"
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                You&apos;re logging into the <strong>{selectedYear}</strong> season, not the current
-                year ({calendarYear}). Change the active year on the Allotment page to log for {calendarYear}.
-              </span>
-            </div>
-          )}
+          <p className="text-zen-stone-500">Tap a bed, tap what happened.</p>
         </header>
 
         {savedFlash && (
@@ -246,20 +210,7 @@ export default function QuickLogPage() {
           </div>
         )}
 
-        {isFutureSeason ? (
-          <div className="zen-card p-6 text-center">
-            <AlertTriangle className="w-8 h-8 text-zen-kitsune-400 mx-auto mb-3" />
-            <p className="text-zen-stone-600 mb-4">
-              The active season is <strong>{selectedYear}</strong>, which is in the future. You can
-              only log events that have already happened. Switch the active year to {calendarYear} on
-              the Allotment page to log now.
-            </p>
-            <Link href="/allotment" className="zen-btn-primary">
-              <MapPin className="w-4 h-4" />
-              Go to Allotment
-            </Link>
-          </div>
-        ) : beds.length === 0 ? (
+        {beds.length === 0 ? (
           <div className="zen-card p-6 text-center">
             <MapPin className="w-8 h-8 text-zen-water-400 mx-auto mb-3" />
             <p className="text-zen-stone-600 mb-4">
@@ -342,9 +293,9 @@ export default function QuickLogPage() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => setPlantingId(null)}
-                        aria-pressed={plantingId === null}
+                        aria-pressed={cropId === null}
                         className={`min-h-[44px] px-3 rounded-zen text-sm border ${
-                          plantingId === null
+                          cropId === null
                             ? 'bg-zen-ink-700 text-white border-zen-ink-700'
                             : 'bg-white text-zen-ink-700 border-zen-stone-200'
                         }`}
@@ -354,7 +305,7 @@ export default function QuickLogPage() {
                       {bedPlantings.map(p => {
                         const veg = getVegetableById(p.plantId)
                         const label = veg?.name ?? p.plantId
-                        const active = plantingId === p.id
+                        const active = cropId === p.id
                         return (
                           <button
                             key={p.id}
@@ -456,16 +407,23 @@ export default function QuickLogPage() {
                     id="log-date"
                     type="date"
                     value={date}
-                    min={seasonMin}
-                    max={seasonMax}
+                    min={minDate}
+                    max={todayStr}
                     onChange={e => setDate(e.target.value)}
                     className="min-h-[48px] px-3 border border-zen-stone-200 rounded-zen"
                   />
+                  {!hasSeason && (
+                    <p role="alert" className="mt-2 text-sm text-zen-kitsune-800">
+                      There are no records for {logYear}. Add that year on the{' '}
+                      <Link href="/allotment" className="underline">Beds</Link> page first.
+                    </p>
+                  )}
                 </div>
 
                 <button
                   onClick={handleSave}
-                  className="w-full min-h-[56px] rounded-zen bg-zen-moss-600 text-white font-medium text-lg flex items-center justify-center gap-2 hover:bg-zen-moss-700 transition"
+                  disabled={!hasSeason}
+                  className="w-full min-h-[56px] rounded-zen bg-zen-moss-600 text-white font-medium text-lg flex items-center justify-center gap-2 hover:bg-zen-moss-700 transition disabled:opacity-50"
                 >
                   <Check className="w-6 h-6" />
                   Save
@@ -475,31 +433,15 @@ export default function QuickLogPage() {
           </>
         )}
 
-        {/* Retroactive capture: rebuild the season from camera-roll photos */}
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="mt-6 flex items-center justify-between gap-4 text-sm">
           <Link
             href="/log/import"
-            className="inline-flex items-center gap-2 text-sm text-zen-moss-700 hover:text-zen-moss-800 font-medium"
+            className="inline-flex items-center gap-2 min-h-[44px] text-zen-moss-700 hover:text-zen-moss-800 font-medium"
           >
             <Camera className="w-4 h-4" />
-            Import observations from photos
+            Import from photos
           </Link>
-          {/* The learn half of the loop: what those logs add up to. */}
-          <Link
-            href="/season-review"
-            className="inline-flex items-center gap-2 text-sm text-zen-moss-700 hover:text-zen-moss-800 font-medium"
-          >
-            <BookOpenCheck className="w-4 h-4" />
-            See what this season&apos;s logs show
-          </Link>
-        </div>
-
-        <div className="mt-8 flex items-center justify-between text-sm">
-          <Link href="/allotment" className="inline-flex items-center gap-1 text-zen-stone-500 hover:text-zen-moss-700">
-            <ChevronLeft className="w-4 h-4" />
-            Back to allotment
-          </Link>
-          <span className="text-zen-stone-400">Saves offline · syncs later</span>
+          <span className="text-zen-stone-500">Saves offline</span>
         </div>
       </div>
     </div>

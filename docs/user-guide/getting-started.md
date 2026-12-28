@@ -31,21 +31,22 @@ Choose the path that matches your immediate need. You can always access everythi
 
 ## The Main Sections
 
-The navigation shows your main sections:
+There are four sections, along the bottom on a phone and along the top on a computer. Each one shows its pages as tabs.
 
-| Section | Purpose |
-|---------|---------|
-| **Today** | Your daily dashboard - what needs doing now |
-| **This Month** | Seasonal calendar - what to sow, transplant, harvest |
-| **Seeds** | Seed inventory - track what you have and order |
-| **Compost** | Track your compost piles |
-| **Allotment** | Visual bed layout and planning |
+| Section | Pages |
+|---------|-------|
+| **Today** | **Today** - what matters now and your tasks; **This Month** - what to sow, plant out and harvest |
+| **Plot** | **Beds** - your layout and what is in it; **Seeds** - what you have and need; **Compost** - your piles |
+| **Log** | **Quick Log** - record what happened, today or on a past date; **Season Review** - what your records show |
+| **Guide** | **Plants** - how to grow each crop; **Preserving** - what to do with the harvest |
 
-### More
+**Settings** is behind the gear icon.
 
-Click **More** in the navigation to access:
-- **Settings** - API keys, data management, sharing
-- **About** - Learn more about the app
+### Planning next year
+
+On **Plot > Beds**, tap **Plan** next to the years. Beds with nothing in them are listed at the top: tap a suggested crop to add it, or **Choose...** to pick your own. On **Seeds**, an empty year offers to bring over the varieties from the year before.
+
+Planning ahead does not change **Today** or **Log**, which always follow today's date.
 
 ---
 
@@ -55,10 +56,10 @@ Recording plantings helps you track what's in each bed and when to expect harves
 
 ### Steps
 
-1. Go to **Seeds** or **Today**
-2. Click **Add Planting** (or tap the + button on mobile)
-3. Choose your plant from the catalogue
-4. Select which bed or area
+1. Go to **Plot**
+2. Tap a bed
+3. Tap **Add**
+4. Choose your plant from the catalogue
 5. Add optional details:
    - Variety name (e.g., "San Marzano")
    - Sow date

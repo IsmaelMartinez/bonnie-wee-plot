@@ -98,3 +98,48 @@ describe('useAllotmentPlantings.updatePlanting', () => {
     expect(read()).not.toHaveProperty('expectedHarvestStart')
   })
 })
+
+describe('useAllotmentPlantings.createSeason', () => {
+  it('switches to an existing season instead of adding a duplicate', () => {
+    const { store } = createAllotmentDoc()
+    hydrateFromJson(store, seed({ id: 'p1', plantId: 'carrot' }))
+    const { result } = renderHook(() =>
+      useAllotmentPlantings({
+        data: serializeToJson(store),
+        mutate: (fn) => fn(store),
+        selectedYear: YEAR,
+      })
+    )
+
+    act(() => {
+      result.current.createSeason(YEAR + 1)
+      result.current.createSeason(YEAR + 1)
+    })
+
+    const data = serializeToJson(store)
+    expect(data.seasons.map(s => s.year)).toEqual([YEAR, YEAR + 1])
+    expect(data.currentYear).toBe(YEAR + 1)
+  })
+
+  it('carries bed positions over from an arranged plot', () => {
+    const { store } = createAllotmentDoc()
+    const arranged = seed({ id: 'p1', plantId: 'carrot' })
+    const placed = { x: 2, y: 1, w: 2, h: 3 }
+    const fallback = { x: 6, y: 0, w: 1, h: 1 }
+    arranged.seasons[0].areas[0].gridPosition = placed
+    arranged.layout.areas.push({ ...arranged.layout.areas[0], id: 'bed-b', name: 'Bed B', gridPosition: fallback })
+    hydrateFromJson(store, arranged)
+    const { result } = renderHook(() =>
+      useAllotmentPlantings({
+        data: serializeToJson(store),
+        mutate: (fn) => fn(store),
+        selectedYear: YEAR,
+      })
+    )
+
+    act(() => result.current.createSeason(YEAR + 1))
+
+    const next = serializeToJson(store).seasons.find(s => s.year === YEAR + 1)!
+    expect(next.areas.map(a => a.gridPosition)).toEqual([placed, fallback])
+  })
+})

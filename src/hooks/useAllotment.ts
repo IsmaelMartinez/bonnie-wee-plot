@@ -43,7 +43,7 @@ import { PhysicalBedId, RotationGroup, AllotmentItemRef, AllotmentItemType } fro
 import type { SaveStatus, SyncStatus } from '@/types/storage'
 
 // Import sub-hooks
-import { useAllotmentData, type MutateFn } from './allotment/useAllotmentData'
+import { useAllotmentData, type MutateFn, type UseAllotmentOptions } from './allotment/useAllotmentData'
 import { useAllotmentAreas } from './allotment/useAllotmentAreas'
 import { useAllotmentVarieties } from './allotment/useAllotmentVarieties'
 import { useAllotmentPlantings } from './allotment/useAllotmentPlantings'
@@ -149,7 +149,7 @@ export interface UseAllotmentActions {
   toggleHaveSeedsForYear: (varietyId: string, year: number) => void
   hasSeedsForYear: (varietyId: string, year: number) => boolean
   removeVarietyFromYear: (varietyId: string, year: number) => void
-  addVarietyToYear: (varietyId: string, year: number, status?: SeedStatus) => void
+  addVarietiesToYear: (varietyIds: string[], year: number, status?: SeedStatus) => void
   getSuppliers: () => string[]
   getTotalSpendForYear: (year: number) => number
   getAvailableVarietyYears: () => number[]
@@ -166,7 +166,7 @@ export interface UseAllotmentActions {
   restoreArea: (areaId: string) => void
 
   // v10 care log operations
-  addCareLog: (areaId: string, entry: NewCareLogEntry) => string
+  addCareLog: (areaId: string, entry: NewCareLogEntry, year?: number) => string
   updateCareLog: (areaId: string, entryId: string, updates: Partial<Omit<CareLogEntry, 'id'>>) => void
   removeCareLog: (areaId: string, entryId: string) => void
   getCareLogs: (areaId: string) => CareLogEntry[]
@@ -191,9 +191,9 @@ export type UseAllotmentReturn = UseAllotmentState & UseAllotmentActions
 
 // ============ HOOK IMPLEMENTATION ============
 
-export function useAllotment(): UseAllotmentReturn {
+export function useAllotment(options?: UseAllotmentOptions): UseAllotmentReturn {
   // Phase 1: Core data management
-  const dataHook = useAllotmentData()
+  const dataHook = useAllotmentData(options)
   const {
     data,
     mutate,
@@ -253,7 +253,7 @@ export function useAllotment(): UseAllotmentReturn {
     toggleHaveSeedsForYear,
     hasSeedsForYear,
     removeVarietyFromYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     getSuppliers,
     getTotalSpendForYear,
     getAvailableVarietyYears,
@@ -420,7 +420,7 @@ export function useAllotment(): UseAllotmentReturn {
     toggleHaveSeedsForYear,
     hasSeedsForYear,
     removeVarietyFromYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     getSuppliers,
     getTotalSpendForYear,
     getAvailableVarietyYears,

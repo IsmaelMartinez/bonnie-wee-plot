@@ -51,10 +51,9 @@ export default function PhotoImportPage() {
   const {
     isLoading,
     data,
-    selectedYear,
     getAllAreas,
     addCareLog,
-  } = useAllotment()
+  } = useAllotment({ season: 'calendar' })
 
   const [parsing, setParsing] = useState(false)
   const [result, setResult] = useState<DraftPipelineResult | null>(null)
@@ -96,14 +95,11 @@ export default function PhotoImportPage() {
     [getAllAreas]
   )
 
-  // Confirmed entries file into the selected season via addCareLog, so only
-  // dates inside that season (and not in the future) are importable. Other
-  // groups render with an explanation instead of a confirm button.
+  // Entries file into the season their date falls in, so that season has to
+  // exist. Other groups explain themselves instead of offering a confirm button.
   const todayStr = todayLocalISO()
-  const seasonMin = `${selectedYear}-01-01`
-  const yearEnd = `${selectedYear}-12-31`
-  const seasonMax = todayStr < yearEnd ? todayStr : yearEnd
-  const isDateImportable = (date: string) => date >= seasonMin && date <= seasonMax
+  const isDateImportable = (date: string) =>
+    date <= todayStr && !!data?.seasons.some(s => s.year === Number(date.slice(0, 4)))
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
@@ -210,7 +206,7 @@ export default function PhotoImportPage() {
         const caption = captions[draft.photoId]?.trim()
         if (caption) entry.description = caption
         entry.photoId = draft.photoId
-        addCareLog(bedId, entry)
+        addCareLog(bedId, entry, Number(draft.date.slice(0, 4)))
         savedPhotoIdsRef.current.add(draft.photoId)
       }
       const totalSaved = group.drafts.filter(d => savedPhotoIdsRef.current.has(d.photoId)).length
@@ -253,7 +249,7 @@ export default function PhotoImportPage() {
             <h1 className="text-zen-ink-900">Import from photos</h1>
           </div>
           <p className="text-zen-stone-500">
-            Rebuild your {selectedYear} log from your camera roll. Photos are read on this
+            Rebuild your log from your camera roll. Photos are read on this
             device only — nothing is uploaded, and every entry needs your confirmation.
           </p>
         </header>
@@ -371,8 +367,9 @@ export default function PhotoImportPage() {
 
                   {!importable && (
                     <p className="text-sm text-zen-kitsune-800 bg-zen-kitsune-50 border border-zen-kitsune-200 rounded-zen px-3 py-2 mb-3">
-                      This date is outside the active {selectedYear} season, so it can&apos;t be
-                      imported right now. Switch the active year on the Allotment page to file it.
+                      {group.date > todayStr
+                        ? 'This date is in the future, so check the camera’s clock.'
+                        : `There are no records for ${group.date.slice(0, 4)}. Add that year on the Beds page to import these.`}
                     </p>
                   )}
 

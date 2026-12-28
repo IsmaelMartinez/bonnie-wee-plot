@@ -5,14 +5,19 @@ const todayDataMock = vi.fn()
 const allotmentMock = vi.fn()
 
 vi.mock('@/hooks/useTodayData', () => ({ useTodayData: () => todayDataMock() }))
-vi.mock('@/hooks/useAllotment', () => ({ useAllotment: () => allotmentMock() }))
+vi.mock('@/hooks/useAllotment', () => ({
+  useAllotment: () => {
+    const value = allotmentMock()
+    return { ...value, currentSeason: value.data.seasons[0] }
+  },
+}))
 vi.mock('@/hooks/useOptionalAuth', () => ({ useOptionalAuth: () => ({ isSignedIn: false }) }))
 vi.mock('@/contexts/AitorChatContext', () => ({ useAitorChat: () => ({ openChat: vi.fn() }) }))
 
 // Stub the children unrelated to the frost banner.
 vi.mock('@/components/dashboard/SeasonCard', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/TaskList', () => ({ default: () => null }))
-vi.mock('@/components/dashboard/QuickActions', () => ({ default: () => null }))
+vi.mock('@/components/dashboard/SeasonFocusCard', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/CompostAlerts', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/LocationPromptBanner', () => ({ default: () => null }))
 vi.mock('@/components/dashboard/WeatherStrip', () => ({ default: () => null }))
@@ -38,6 +43,7 @@ describe('TodayDashboard frost banner', () => {
       updateMeta: vi.fn(),
       data: {
         meta: {},
+        varieties: [],
         currentYear: 2026,
         layout: { areas: [{ id: 'bed-a', name: 'Bed A' }] },
         seasons: [

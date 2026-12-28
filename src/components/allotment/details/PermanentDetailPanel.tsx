@@ -365,7 +365,7 @@ export default function PermanentDetailPanel({
 
   return (
     <>
-      <div className="zen-card p-6 sticky top-20">
+      <div className="lg:bg-white lg:border lg:border-zen-stone-200 lg:rounded-zen-lg lg:shadow-zen lg:p-6 lg:sticky lg:top-20">
         {/* Header — always visible above tabs */}
         <div className="flex items-center gap-3 mb-4">
           <div className={`w-12 h-12 rounded-zen-lg flex items-center justify-center bg-${config.color}-100`}>

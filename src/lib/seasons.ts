@@ -21,7 +21,7 @@ export const SEASONAL_PHASES: Record<number, SeasonalPhase> = {
   8: { name: 'Autumn', emoji: '🍂', action: 'Clear beds & plant garlic' },
   9: { name: 'Late Autumn', emoji: '🥕', action: 'Lift roots & protect crops' },
   10: { name: 'Early Winter', emoji: '🥬', action: 'Harvest hardy crops' },
-  11: { name: 'Rest Period', emoji: '❄️', action: 'Rest & reflect' }
+  11: { name: 'Rest Period', emoji: '❄️', action: 'A good time to look back and plan' }
 }
 
 /**

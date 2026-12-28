@@ -16,22 +16,13 @@ async function openDataTab(page: import('@playwright/test').Page) {
   await page.getByRole('tab', { name: 'Data' }).click()
 }
 
-// Helper function to enable edit mode and add an area on the allotment page
-async function addAreaInEditMode(page: import('@playwright/test').Page, areaName: string) {
+// Helper function to add an area on the allotment page
+async function addArea(page: import('@playwright/test').Page, areaName: string) {
   await page.goto('/allotment')
   await page.waitForLoadState('networkidle')
 
-  // Click Unlock button to enter edit mode
-  const lockButton = page.locator('button').filter({ hasText: /lock/i })
-  await expect(lockButton).toBeVisible({ timeout: 5000 })
-  await lockButton.click()
-  await page.waitForTimeout(300)
-
-  // Now click Add Area button
-  const addAreaButton = page.locator('button').filter({ hasText: 'Add Area' })
-  await expect(addAreaButton).toBeEnabled({ timeout: 5000 })
-  await addAreaButton.click()
-  await page.waitForTimeout(300)
+  // An empty plot offers one button to start with; after that, the toolbar has Add Area
+  await page.getByRole('button', { name: /^(Add your first bed|Add Area)$/ }).click()
 
   // Fill in the area name and submit
   await page.locator('#area-name').fill(areaName)
@@ -162,7 +153,7 @@ test.describe('Data Management - Export/Import', () => {
 
   test('should create pre-import backup before importing', async ({ page }) => {
     // Add some initial data on allotment page
-    await addAreaInEditMode(page, 'Initial Area')
+    await addArea(page, 'Initial Area')
     await page.waitForTimeout(700)
 
     // Create and save a minimal import file
@@ -361,7 +352,7 @@ test.describe('Data Management - Export/Import', () => {
   test('should cancel clear when clicking Keep Data', async ({ page }) => {
     // Add an area first on the allotment page
     const areaName = `Keep Me ${Date.now()}`
-    await addAreaInEditMode(page, areaName)
+    await addArea(page, areaName)
     await page.waitForTimeout(700)
 
     // Navigate to settings and open Data tab

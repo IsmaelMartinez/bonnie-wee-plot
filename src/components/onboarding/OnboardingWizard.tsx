@@ -96,7 +96,7 @@ function WelcomeScreen({ onPathSelect, onSkip }: WelcomeScreenProps) {
 
       <button
         onClick={onSkip}
-        className="w-full text-sm text-zen-stone-400 hover:text-zen-stone-600 transition-colors py-2"
+        className="w-full text-sm text-zen-stone-600 hover:text-zen-ink-700 transition-colors py-2"
       >
         Skip for now
       </button>

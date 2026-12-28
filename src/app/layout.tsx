@@ -56,9 +56,9 @@ export default function RootLayout({
               {children}
             </ErrorBoundaryProvider>
           </main>
-          <footer className="bg-gray-800 text-white py-8">
+          <footer className="bg-gray-800 text-white pt-8 pb-24 md:pb-8">
             <div className="container mx-auto px-4 text-center">
-              <p>&copy; 2025 Bonnie Wee Plot. Growing despite the weather! 🌿🏴󠁧󠁢󠁳󠁣󠁴󠁿</p>
+              <p>&copy; Bonnie Wee Plot. Growing despite the weather! 🌿🏴󠁧󠁢󠁳󠁣󠁴󠁿</p>
             </div>
           </footer>
           <InstallPrompt />

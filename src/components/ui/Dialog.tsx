@@ -14,10 +14,12 @@
 'use client'
 
 import { useEffect, useRef, useCallback, ReactNode, useState, useId } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
-// Track how many dialogs are open so only the outermost one manages body scroll
-let openDialogCount = 0
+// Open dialogs, outermost first. The first manages body scroll; only the last
+// (topmost) one reacts to the keyboard, so Escape never closes its parent too.
+const openDialogs: symbol[] = []
 let savedOverflow = ''
 
 interface DialogProps {
@@ -26,6 +28,7 @@ interface DialogProps {
   title: string
   description?: string
   children: ReactNode
+  /** Off by default, so a stray tap cannot throw away a half-filled form */
   closeOnOutsideClick?: boolean
   showCloseButton?: boolean
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
@@ -51,7 +54,7 @@ export default function Dialog({
   title,
   description,
   children,
-  closeOnOutsideClick = true,
+  closeOnOutsideClick = false,
   showCloseButton = true,
   maxWidth = 'md',
   fullContent = false,
@@ -59,6 +62,7 @@ export default function Dialog({
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousActiveElement = useRef<HTMLElement | null>(null)
+  const [token] = useState(() => Symbol('dialog'))
   const titleId = useId()
   const descriptionId = useId()
   const [isMobile, setIsMobile] = useState(false)
@@ -85,10 +89,10 @@ export default function Dialog({
     if (!isOpen) return
 
     // Prevent body scroll - only the first dialog saves the original overflow
-    if (openDialogCount === 0) {
+    if (openDialogs.length === 0) {
       savedOverflow = document.body.style.overflow
     }
-    openDialogCount++
+    openDialogs.push(token)
     document.body.style.overflow = 'hidden'
 
     // Focus the dialog or first focusable element
@@ -108,9 +112,9 @@ export default function Dialog({
 
     return () => {
       clearTimeout(timeoutId)
-      openDialogCount--
+      openDialogs.splice(openDialogs.indexOf(token), 1)
       // Only restore overflow when the last dialog closes
-      if (openDialogCount === 0) {
+      if (openDialogs.length === 0) {
         document.body.style.overflow = savedOverflow
       }
 
@@ -119,11 +123,13 @@ export default function Dialog({
         previousActiveElement.current.focus()
       }
     }
-  }, [isOpen])
+  }, [isOpen, token])
 
   // Keyboard event handlers
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (!isOpen || !dialogRef.current) return
+    if (!isOpen || !dialogRef.current || openDialogs.at(-1) !== token) return
+    // Closing a nested dialog on this same key press makes its parent topmost
+    if (e.defaultPrevented) return
 
     // Escape key closes dialog
     if (e.key === 'Escape') {
@@ -154,7 +160,7 @@ export default function Dialog({
         }
       }
     }
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, token])
 
   // Add/remove keyboard listeners
   useEffect(() => {
@@ -184,7 +190,9 @@ export default function Dialog({
   // Use bottom sheet presentation on mobile when variant is 'bottom-sheet'
   const useBottomSheet = variant === 'bottom-sheet' && isMobile
 
-  return (
+  // Portalled so a dialog opened from inside another is positioned against the
+  // viewport, not against its (animated, scrolling) parent.
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] overflow-y-auto"
       role="presentation"
@@ -194,12 +202,12 @@ export default function Dialog({
         className={`fixed inset-0 bg-black/50 z-[100] transition-opacity duration-300 ${
           useBottomSheet ? 'animate-fade-in' : ''
         }`}
-        onClick={handleBackdropClick}
         aria-hidden="true"
       />
 
-      {/* Centering/positioning wrapper */}
+      {/* Centering/positioning wrapper. It covers the backdrop, so it takes the outside clicks. */}
       <div
+        onClick={handleBackdropClick}
         className={`relative z-[101] flex min-h-full ${
           useBottomSheet
             ? 'items-end justify-center p-0'
@@ -284,7 +292,8 @@ export default function Dialog({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

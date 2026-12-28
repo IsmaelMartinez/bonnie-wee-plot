@@ -96,6 +96,9 @@ export default function AitorChatModal() {
 
   // Tool calling state
   const [pendingToolCalls, setPendingToolCalls] = useState<ToolCall[] | null>(null)
+  // The season the pending changes were asked about. The plot's year can change
+  // before they are confirmed, and they must not follow it.
+  const pendingYearRef = useRef<number | null>(null)
   const [isExecutingTools, setIsExecutingTools] = useState(false)
 
   // Toast notification state
@@ -107,7 +110,11 @@ export default function AitorChatModal() {
 
   // Load allotment data for context
   const allotment = useAllotment()
-  const { data: allotmentData, currentSeason, selectedYear, getAreasByKind, mutate, updateMeta } = allotment
+  const { data: allotmentData, getAreasByKind, mutate, updateMeta } = allotment
+  // The chat lives in the layout and never remounts, so read the planning year
+  // from the doc: the hook's own copy goes stale when the plot page changes it.
+  const selectedYear = allotmentData?.currentYear ?? new Date().getFullYear()
+  const currentSeason = allotmentData?.seasons.find(s => s.year === selectedYear) ?? null
 
   const handleDisableAitor = useCallback(() => {
     updateMeta({ aiAdvisorEnabled: false })
@@ -244,6 +251,7 @@ export default function AitorChatModal() {
       // Check if AI wants to call tools
       if (data.type === 'tool_calls' && data.tool_calls && data.tool_calls.length > 0) {
         const toolCalls = data.tool_calls
+        pendingYearRef.current = selectedYear
         setPendingToolCalls(toolCalls)
 
         const explanationLines = toolCalls.map(tc => `- ${formatToolCallForUser(tc)}`)
@@ -292,7 +300,7 @@ export default function AitorChatModal() {
     } finally {
       setIsLoading(false)
     }
-  }, [messages, token, userLocation, allotmentData, allotmentContext, setMessages])
+  }, [messages, token, userLocation, allotmentData, allotmentContext, selectedYear, setMessages])
 
   // Handle initial message from context
   useEffect(() => {
@@ -354,7 +362,7 @@ export default function AitorChatModal() {
       // the whole document.
       const results: ToolResult[] = []
       mutate(store => {
-        results.push(...executeToolCalls(pendingToolCalls, store, selectedYear))
+        results.push(...executeToolCalls(pendingToolCalls, store, pendingYearRef.current ?? selectedYear))
       })
       if (results.length === 0) {
         throw new Error('Your garden data is not loaded yet')
@@ -510,7 +518,7 @@ export default function AitorChatModal() {
       {isMinimized && (
         <button
           onClick={restoreChat}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 min-h-[44px]"
+          className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 min-h-[44px]"
           aria-label={`Aitor • ${messages.length} msg${messages.length === 1 ? '' : 's'} — restore chat`}
           title="Restore Aitor chat"
         >

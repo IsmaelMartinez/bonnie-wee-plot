@@ -84,7 +84,7 @@ export function Toast({
   return (
     <div
       className={`
-        fixed bottom-4 right-4 z-50
+        fixed bottom-20 md:bottom-4 right-4 z-50
         flex items-start gap-3 p-4 rounded-lg shadow-lg border
         ${style.bg} ${style.border}
         transition-all duration-200
@@ -122,7 +122,7 @@ interface ToastContainerProps {
 
 export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   return (
-    <div className="fixed bottom-4 right-4 z-50 space-y-2">
+    <div className="fixed bottom-20 md:bottom-4 right-4 z-50 space-y-2">
       {toasts.map((toast, index) => (
         <div
           key={toast.id}

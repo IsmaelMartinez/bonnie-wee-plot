@@ -1,14 +1,16 @@
 'use client'
 
+import { useMemo } from 'react'
 import { useTodayData } from '@/hooks/useTodayData'
 import { useAllotment } from '@/hooks/useAllotment'
 import { getCurrentSeason, getSeasonalTheme, SEASON_NAMES } from '@/lib/seasonal-theme'
 import { isFrostTender } from '@/lib/hardiness'
 import { getVegetableById } from '@/lib/vegetable-database'
+import { getSeasonFocus } from '@/lib/season-focus'
 import { inferStatusFromDates } from '@/lib/planting-utils'
 import SeasonCard from './SeasonCard'
 import TaskList from './TaskList'
-import QuickActions from './QuickActions'
+import SeasonFocusCard from './SeasonFocusCard'
 import CompostAlerts from './CompostAlerts'
 import LocationPromptBanner from './LocationPromptBanner'
 import WeatherStrip from './WeatherStrip'
@@ -26,12 +28,8 @@ function LoadingSkeleton() {
       {/* Season card skeleton */}
       <div className="zen-card p-8 h-40" />
 
-      {/* Quick actions skeleton */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-16 bg-zen-stone-100 rounded-zen-lg" />
-        ))}
-      </div>
+      {/* Season focus skeleton */}
+      <div className="zen-card h-56" />
 
       {/* Content grid skeleton */}
       <div className="grid md:grid-cols-2 gap-6">
@@ -45,6 +43,7 @@ function LoadingSkeleton() {
 export default function TodayDashboard() {
   const {
     currentMonth,
+    currentYear,
     seasonalPhase,
     customTasks,
     maintenanceTasks,
@@ -70,7 +69,7 @@ export default function TodayDashboard() {
   const showLocationPrompt = !hasCoordinates && hasWaterTasks
 
   // Frost banner: tonight's forecast minimum + tender plantings in current season.
-  const { data, updateMeta } = useAllotment()
+  const { data, currentSeason, updateMeta } = useAllotment({ season: 'calendar' })
   const { isSignedIn } = useOptionalAuth()
   const { openChat } = useAitorChat()
   const showAitorOptIn =
@@ -82,7 +81,6 @@ export default function TodayDashboard() {
   // todayLocal() helper in useTodayData.ts.
   const todayIso = new Date().toLocaleDateString('en-CA')
   const tonightMinC = rainfall?.forecast?.[0]?.tempMinC ?? Infinity
-  const currentSeason = data?.seasons.find((s) => s.year === data.currentYear)
   const layoutAreas = data?.layout.areas ?? []
   const affectedAreas: FrostAffectedArea[] = []
   if (tonightMinC <= 0 && currentSeason) {
@@ -109,6 +107,11 @@ export default function TodayDashboard() {
     }
   }
 
+  const focus = useMemo(
+    () => (data ? getSeasonFocus(data, currentMonth, currentYear) : null),
+    [data, currentMonth, currentYear]
+  )
+
   const season = getCurrentSeason(currentMonth - 1) // useTodayData returns 1-indexed month
   const theme = getSeasonalTheme(season)
   const seasonName = SEASON_NAMES[season]
@@ -129,9 +132,9 @@ export default function TodayDashboard() {
 
   return (
     <div className={`zen-page ${theme.bgPage} zen-texture`}>
-      <div className="relative container mx-auto px-4 py-10 max-w-4xl">
+      <div className="relative container mx-auto px-4 py-6 max-w-4xl">
         {/* Header */}
-        <header className="mb-10">
+        <header className="mb-6">
           <div className="flex items-baseline justify-between gap-3 mb-2">
             <div className="flex items-baseline gap-3">
               <h1 className="text-zen-ink-900">Today</h1>
@@ -141,12 +144,9 @@ export default function TodayDashboard() {
             </div>
             {!showOnboarding && <PageTour tourId="today" />}
           </div>
-          <p className="text-zen-stone-500 text-lg">
-            Your garden, this moment
-          </p>
         </header>
 
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Season Card - Hero element */}
           <SeasonCard
             seasonalPhase={seasonalPhase}
@@ -155,8 +155,8 @@ export default function TodayDashboard() {
             theme={theme}
           />
 
-          {/* Quick Actions */}
-          <QuickActions />
+          {/* What to concentrate on at this time of year */}
+          {focus && <SeasonFocusCard focus={focus} />}
 
           {/* One-time Aitor opt-in banner for signed-in users. */}
           {showAitorOptIn && (

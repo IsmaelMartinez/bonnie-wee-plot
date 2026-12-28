@@ -2,12 +2,10 @@
 
 import { useState, useMemo, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import Link from 'next/link'
 import {
   Sprout,
   ChevronDown,
   ChevronRight,
-  ChevronLeft,
   ExternalLink,
   Package,
   Check,
@@ -27,7 +25,7 @@ import { getVegetableIndexById, vegetableIndex } from '@/lib/vegetables/index'
 import { StoredVariety, NewVariety, VarietyUpdate, SeedStatus } from '@/types/variety-data'
 import VarietyEditDialog from '@/components/seeds/VarietyEditDialog'
 import PlantSummaryDialog from '@/components/plants/PlantSummaryDialog'
-import { getVarietyUsedYears } from '@/lib/variety-queries'
+import { getVarietiesForYear, getVarietyUsedYears } from '@/lib/variety-queries'
 import PageTour from '@/components/onboarding/PageTour'
 
 const SUPPLIER_URLS: Record<string, string> = {
@@ -82,19 +80,31 @@ function SeedsPageContent() {
     unarchiveVariety,
     removeVariety,
     toggleHaveSeedsForYear,
-    addVarietyToYear,
+    addVarietiesToYear,
     removeVarietyFromYear,
     getYears,
     getActiveVarieties,
   } = useAllotment()
 
-  // Use local state for seeds year selection (can be different from allotment page)
-  const [selectedYear, setSelectedYear] = useState<number | 'all'>(() => {
-    const years = getYears()
-    return years.length > 0 ? years[0] : 'all'
-  })
+  const searchParams = useSearchParams()
+  const vegetableFilter = searchParams.get('vegetable')
 
-  const availableYears = getYears()
+  // Next year shows before its season is started once it is linked to (?year=) or has seeds
+  const requestedYear = Number(searchParams.get('year'))
+  const seasonYears = getYears()
+  const nextYear = new Date().getFullYear() + 1
+  const addNextYear = !seasonYears.includes(nextYear) &&
+    (requestedYear === nextYear || !!data?.varieties?.some(v => v.seedsByYear && nextYear in v.seedsByYear))
+  const availableYears = [...seasonYears, ...(addNextYear ? [nextYear] : [])]
+    .sort((a, b) => b - a)
+
+  // Until a year is picked, follow the link that brought us here, else the latest
+  // year. Worked out per render because the years arrive after the first one.
+  const [pickedYear, setSelectedYear] = useState<number | 'all' | null>(null)
+  const defaultYear = vegetableFilter
+    ? 'all'
+    : availableYears.includes(requestedYear) ? requestedYear : availableYears[0] ?? 'all'
+  const selectedYear = pickedYear ?? defaultYear
 
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -104,10 +114,6 @@ function SeedsPageContent() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'have' | 'need'>('all')
   const [showArchived, setShowArchived] = useState(false)
   const [summaryPlantId, setSummaryPlantId] = useState<string | null>(null)
-
-  // Handle URL param filtering (Spike 3)
-  const searchParams = useSearchParams()
-  const vegetableFilter = searchParams.get('vegetable')
 
   // Auto-expand the filtered vegetable group when coming from allotment page
   useEffect(() => {
@@ -145,6 +151,16 @@ function SeedsPageContent() {
       )
     })
   }, [data, selectedYear, getActiveVarieties, showArchived])
+
+  // Most recent earlier year with varieties, offered as a start for an empty year
+  const previous = useMemo(() => {
+    if (!data || selectedYear === 'all') return null
+    for (const year of data.seasons.map(s => s.year).filter(y => y < selectedYear).sort((a, b) => b - a)) {
+      const varieties = getVarietiesForYear(year, data).filter(v => !v.isArchived)
+      if (varieties.length > 0) return { year, varieties }
+    }
+    return null
+  }, [data, selectedYear])
 
   const suppliers = useMemo(() => {
     if (!data) return []
@@ -208,6 +224,7 @@ function SeedsPageContent() {
   }
 
   const expandAll = () => setExpandedGroups(new Set(groupNames))
+  const allExpanded = groupNames.length > 0 && groupNames.every(n => expandedGroups.has(n))
   const collapseAll = () => setExpandedGroups(new Set())
 
   const handleOpenAddDialog = () => {
@@ -246,34 +263,20 @@ function SeedsPageContent() {
 
   return (
     <div className="min-h-screen bg-zen-stone-50 zen-texture">
-      <div className="container mx-auto px-4 py-10 max-w-4xl">
-        {/* Back Link */}
-        <div className="mb-6">
-          <Link
-            href="/allotment"
-            className="flex items-center gap-1 text-sm text-zen-moss-600 hover:text-zen-moss-700 transition"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back to Allotment
-          </Link>
-        </div>
-
+      <div className="container mx-auto px-4 py-6 max-w-4xl">
         {/* Header */}
-        <header className="mb-10">
-          <div className="flex items-center justify-between gap-3 mb-2">
+        <header className="mb-6">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-baseline gap-3">
               <Package className="w-6 h-6 text-zen-moss-600" />
               <h1 className="text-zen-ink-900">Seeds & Varieties</h1>
             </div>
             <PageTour tourId="seeds" />
           </div>
-          <p className="text-zen-stone-500 text-lg">
-            Track your seed collection, plan by year
-          </p>
         </header>
 
         {/* Year Tabs */}
-        <div className="flex justify-center mb-8 overflow-x-auto" data-tour="year-tabs">
+        <div className="mb-6 overflow-x-auto" data-tour="year-tabs">
           <div className="inline-flex zen-card p-1 gap-1">
             <button
               onClick={() => setSelectedYear('all')}
@@ -303,7 +306,7 @@ function SeedsPageContent() {
 
         {/* Stats - clickable filters (only shown for specific year) */}
         {selectedYear !== 'all' && (
-          <div className="grid grid-cols-3 gap-4 mb-8" data-tour="seed-stats">
+          <div className="grid grid-cols-3 gap-3 mb-6" data-tour="seed-stats">
             <button
               onClick={() => setStatusFilter(statusFilter === 'have' ? 'all' : 'have')}
               aria-pressed={statusFilter === 'have'}
@@ -344,22 +347,16 @@ function SeedsPageContent() {
         )}
 
         {/* Add button and Expand/Collapse */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+        <div className="flex justify-between items-center gap-3 mb-4">
           <div className="flex gap-2 items-center">
-            <button
-              onClick={expandAll}
-              className="text-xs sm:text-sm text-zen-moss-600 hover:text-zen-moss-700 min-h-[44px] px-2"
-            >
-              Expand all
-            </button>
-            <span className="text-zen-stone-300">|</span>
-            <button
-              onClick={collapseAll}
-              className="text-xs sm:text-sm text-zen-moss-600 hover:text-zen-moss-700 min-h-[44px] px-2"
-            >
-              Collapse all
-            </button>
-            <span className="text-zen-stone-300">|</span>
+            {groupNames.length > 0 && (
+              <button
+                onClick={allExpanded ? collapseAll : expandAll}
+                className="text-sm text-zen-moss-700 hover:text-zen-moss-800 min-h-[44px] pr-2"
+              >
+                {allExpanded ? 'Collapse all' : 'Expand all'}
+              </button>
+            )}
             <button
               onClick={() => setShowArchived(!showArchived)}
               className={`text-xs sm:text-sm min-h-[44px] px-2 transition ${
@@ -375,7 +372,7 @@ function SeedsPageContent() {
           </div>
           <button
             onClick={handleOpenAddDialog}
-            className="zen-btn-primary text-xs sm:text-sm min-h-[44px] self-end sm:self-auto"
+            className="zen-btn-primary text-xs sm:text-sm min-h-[44px]"
             data-tour="add-variety-btn"
           >
             <Plus className="w-4 h-4" />
@@ -414,9 +411,23 @@ function SeedsPageContent() {
             ) : (
               <>
                 <p className="text-zen-ink-600 mb-2">No varieties planned for {selectedYear}.</p>
-                <p className="text-sm text-zen-stone-500">
-                  Switch to &quot;All&quot; to see all varieties, or add planned years to existing varieties.
-                </p>
+                {previous ? (
+                  <>
+                    <p className="text-sm text-zen-stone-600 mb-4">
+                      Start from what you had in {previous.year}, then remove what you don&apos;t want.
+                    </p>
+                    <button
+                      onClick={() => addVarietiesToYear(previous.varieties.map(v => v.id), selectedYear)}
+                      className="zen-btn-primary"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Bring over {previous.varieties.length}{' '}
+                      {previous.varieties.length === 1 ? 'variety' : 'varieties'}
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-sm text-zen-stone-600">Add the first one above.</p>
+                )}
               </>
             )}
           </div>
@@ -503,7 +514,7 @@ function SeedsPageContent() {
                                             key={year}
                                             onClick={() => {
                                               if (!alreadyTracked) {
-                                                addVarietyToYear(v.id, year, 'none')
+                                                addVarietiesToYear([v.id], year)
                                               }
                                               setYearMenuOpen(null)
                                             }}

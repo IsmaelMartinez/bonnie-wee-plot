@@ -45,19 +45,9 @@ test.describe('Accessibility - Allotment Page', () => {
   })
 
   test('allotment page with dialog open should be accessible', async ({ page }) => {
-    // Need to enable edit mode first, then click Add Area
-    const lockButton = page.locator('button').filter({ hasText: /lock/i })
-    if (await lockButton.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await lockButton.click()
-      await page.waitForTimeout(300)
-
-      const addAreaButton = page.locator('button').filter({ hasText: 'Add Area' })
-      if (await addAreaButton.isEnabled({ timeout: 3000 }).catch(() => false)) {
-        await addAreaButton.click()
-        await page.waitForTimeout(300)
-        await checkA11y(page)
-      }
-    }
+    await page.getByRole('button', { name: 'Add your first bed' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await checkA11y(page)
   })
 })
 
@@ -160,13 +150,8 @@ test.describe('Accessibility - Navigation', () => {
     await page.goto('/')
     await disableTours(page)
 
-    // Open More dropdown
-    const moreButton = page.locator('header button').filter({ hasText: 'More' })
-    if (await moreButton.isVisible()) {
-      await moreButton.click()
-      await page.waitForTimeout(200)
-      await checkA11y(page)
-    }
+    await expect(page.locator('header').first().getByRole('link', { name: 'Plot', exact: true })).toBeVisible()
+    await checkA11y(page)
   })
 
   test('mobile navigation should be accessible', async ({ page }) => {
@@ -175,13 +160,8 @@ test.describe('Accessibility - Navigation', () => {
     await page.goto('/')
     await disableTours(page)
 
-    // Open mobile menu
-    const menuButton = page.getByLabel('Open menu')
-    if (await menuButton.isVisible()) {
-      await menuButton.click()
-      await expect(page.getByLabel('Close menu')).toBeVisible()
-      await checkA11y(page)
-    }
+    await expect(page.getByRole('navigation', { name: 'Sections' }).filter({ visible: true })).toBeInViewport()
+    await checkA11y(page)
   })
 })
 

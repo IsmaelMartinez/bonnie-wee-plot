@@ -306,6 +306,12 @@ export function useAllotmentPlantings({
     if (!data) return
 
     mutate(store => {
+      // A second tap, or a season another device already synced, must not
+      // add a duplicate: just switch to the one that is there.
+      if (store.seasons.some(s => s.year === year)) {
+        store.state.currentYear = year
+        return
+      }
       const now = new Date().toISOString()
       const previousYear = year - 1
       const previousSeason = store.seasons.find(s => s.year === previousYear)
@@ -322,7 +328,10 @@ export function useAllotmentPlantings({
             ? getNextRotationGroup(previousAreaSeason.rotationGroup)
             : area.rotationGroup || 'legumes'
         }
-        const gridPosition = previousAreaSeason?.gridPosition ?? area.gridPosition
+        // Copied, not reused: this is a live object in the doc, and SyncedStore
+        // throws if one object is placed in the tree twice.
+        const position = previousAreaSeason?.gridPosition ?? area.gridPosition
+        const gridPosition = position && { ...position }
         areaSeasons.push(withoutUndefined({
           areaId: area.id,
           rotationGroup,

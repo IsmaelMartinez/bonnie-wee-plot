@@ -337,8 +337,7 @@ test.describe('Compost Navigation', () => {
     await page.goto('/compost')
     await waitForPageReady(page)
 
-    // Click the Allotment button in the page header (not nav)
-    await page.locator('#main-content').getByRole('link', { name: 'Allotment' }).click()
+    await page.getByRole('link', { name: 'Beds', exact: true }).click()
 
     await expect(page).toHaveURL(/allotment/)
   })
