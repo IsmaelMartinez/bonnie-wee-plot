@@ -22,7 +22,7 @@ export default function AitorChatButton() {
   return (
     <button
       onClick={() => openChat()}
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 group min-h-[44px]"
+      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 group min-h-[44px]"
       aria-label="Ask Aitor - your gardening assistant"
     >
       <MessageCircle className="w-5 h-5" aria-hidden="true" />

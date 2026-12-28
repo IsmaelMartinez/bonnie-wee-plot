@@ -514,7 +514,7 @@ export default function AitorChatModal() {
       {isMinimized && (
         <button
           onClick={restoreChat}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 min-h-[44px]"
+          className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex items-center gap-2 bg-zen-moss-600 hover:bg-zen-moss-700 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 min-h-[44px]"
           aria-label={`Aitor • ${messages.length} msg${messages.length === 1 ? '' : 's'} — restore chat`}
           title="Restore Aitor chat"
         >

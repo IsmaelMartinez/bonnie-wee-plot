@@ -3,13 +3,12 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, X, Pencil, LogIn } from 'lucide-react'
+import { Pencil, LogIn, Settings } from 'lucide-react'
 import { UserButton } from '@clerk/nextjs'
 import { useOptionalAuth, clerkAvailable } from '@/hooks/useOptionalAuth'
 import { getSeasonalPhase } from '@/lib/seasons'
 import { useAllotment } from '@/hooks/useAllotment'
-import DesktopMoreDropdown from './DesktopMoreDropdown'
-import MobileMoreMenu from './MobileMoreMenu'
+import { NAV_SECTIONS, findSection, isPageActive } from '@/config/navigation'
 import SyncStatusIcon from './auth/SyncStatusIcon'
 import type { SyncStatus } from '@/types/storage'
 
@@ -17,12 +16,10 @@ function NavAuthSection({
   isSignedIn,
   syncStatus,
   syncError,
-  onNavigate,
 }: {
   isSignedIn: boolean
   syncStatus: SyncStatus
   syncError: string | null
-  onNavigate?: () => void
 }) {
   return isSignedIn ? (
     <div className="flex items-center gap-2">
@@ -32,8 +29,7 @@ function NavAuthSection({
   ) : (
     <Link
       href="/sign-in"
-      className="flex items-center gap-1.5 px-3 py-2 rounded-zen text-sm font-medium text-zen-ink-600 hover:text-zen-ink-800 hover:bg-zen-stone-50 transition-colors"
-      onClick={onNavigate}
+      className="flex items-center gap-1.5 px-3 min-h-[44px] rounded-zen text-sm font-medium text-zen-ink-600 hover:text-zen-ink-800 hover:bg-zen-stone-50 transition-colors"
     >
       <LogIn className="w-4 h-4" />
       Sign in
@@ -41,27 +37,7 @@ function NavAuthSection({
   )
 }
 
-// Primary navigation - always visible
-const primaryNavLinks = [
-  { href: '/', label: 'Today' },
-  { href: '/this-month', label: 'This Month' },
-  { href: '/plants', label: 'Plant Guide' },
-  { href: '/compost', label: 'Compost' },
-  { href: '/allotment', label: 'Allotment' },
-  { href: '/log', label: 'Log' },
-]
-
-// Secondary links shown in "More" dropdown
-export const secondaryLinks = [
-  { href: '/season-review', label: 'Season Review', description: 'What the season’s logs & weather show' },
-  { href: '/seeds', label: 'Seeds', description: 'Inventory & varieties' },
-  { href: '/preserving', label: 'Preserving', description: 'Store & preserve your harvest' },
-  { href: '/settings', label: 'Settings', description: 'Sync & preferences' },
-]
-
 export default function Navigation() {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [isMoreOpen, setIsMoreOpen] = useState(false)
   const [isEditingName, setIsEditingName] = useState(false)
   const [nameInput, setNameInput] = useState('')
   const pathname = usePathname()
@@ -91,15 +67,7 @@ export default function Navigation() {
 
   const seasonalPhase = getSeasonalPhase(new Date().getMonth())
 
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen)
-  }
-
-  const closeMobileMenu = () => {
-    setIsMobileMenuOpen(false)
-  }
-
-  const isActive = (href: string) => pathname === href
+  const activeSection = findSection(pathname)
 
   return (
     <header className="bg-white border-b border-zen-stone-200">
@@ -148,82 +116,97 @@ export default function Navigation() {
             )}
           </div>
 
-          {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-1">
-            {primaryNavLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`px-3 py-2 rounded-zen text-sm font-medium transition-colors ${
-                  isActive(link.href)
-                    ? 'bg-zen-moss-50 text-zen-moss-700'
-                    : 'text-zen-ink-600 hover:text-zen-ink-800 hover:bg-zen-stone-50'
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
+          <div className="flex items-center gap-1">
+            <div className="hidden md:flex items-center gap-1 mr-2">
+              {NAV_SECTIONS.map(section => {
+                const active = section === activeSection
+                return (
+                  <Link
+                    key={section.href}
+                    href={section.href}
+                    aria-current={active ? 'true' : undefined}
+                    className={`flex items-center gap-2 px-3 min-h-[44px] rounded-zen text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-zen-moss-50 text-zen-moss-700'
+                        : 'text-zen-ink-600 hover:text-zen-ink-800 hover:bg-zen-stone-50'
+                    }`}
+                  >
+                    <section.icon className="w-4 h-4" aria-hidden="true" />
+                    {section.label}
+                  </Link>
+                )
+              })}
+            </div>
 
-            {/* More Dropdown - secondary links */}
-            <DesktopMoreDropdown
-              isMoreOpen={isMoreOpen}
-              setIsMoreOpen={setIsMoreOpen}
-              isActive={isActive}
-            />
-
-            {/* Auth */}
             {clerkAvailable && (
               <NavAuthSection isSignedIn={isSignedIn} syncStatus={syncStatus} syncError={syncError} />
             )}
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              aria-current={pathname === '/settings' ? 'page' : undefined}
+              className={`p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-zen transition-colors ${
+                pathname === '/settings'
+                  ? 'bg-zen-moss-50 text-zen-moss-700'
+                  : 'text-zen-ink-600 hover:bg-zen-stone-50'
+              }`}
+            >
+              <Settings className="w-5 h-5" aria-hidden="true" />
+            </Link>
           </div>
-
-          {/* Mobile Menu Button */}
-          <button
-            type="button"
-            className="lg:hidden p-2 rounded-zen text-zen-ink-600 hover:bg-zen-stone-100 transition-colors"
-            onClick={toggleMobileMenu}
-            aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={isMobileMenuOpen}
-          >
-            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
         </nav>
-
-        {/* Mobile Navigation */}
-        {isMobileMenuOpen && (
-          <div className="lg:hidden pb-4 border-t border-zen-stone-100">
-            <div className="pt-3 space-y-1">
-              {primaryNavLinks.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`block px-3 py-2 rounded-zen text-sm font-medium transition-colors ${
-                    isActive(link.href)
-                      ? 'bg-zen-moss-50 text-zen-moss-700'
-                      : 'text-zen-ink-600 hover:bg-zen-stone-50'
-                  }`}
-                  onClick={closeMobileMenu}
-                >
-                  {link.label}
-                </Link>
-              ))}
-
-              {/* Mobile More Section - secondary links */}
-              <MobileMoreMenu
-                isActive={isActive}
-                closeMobileMenu={closeMobileMenu}
-              />
-            </div>
-
-            {/* Auth */}
-            {clerkAvailable && (
-              <div className="pt-3 border-t border-zen-stone-100">
-                <NavAuthSection isSignedIn={isSignedIn} syncStatus={syncStatus} syncError={syncError} onNavigate={closeMobileMenu} />
-              </div>
-            )}
-          </div>
-        )}
       </div>
+
+      {/* Pages within the current section */}
+      {activeSection && (
+        <nav className="border-t border-zen-stone-100" aria-label={`${activeSection.label} pages`}>
+          <div className="container mx-auto px-4 flex justify-center gap-1">
+            {activeSection.pages.map(page => {
+              const active = isPageActive(page.href, pathname)
+              return (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`px-4 min-h-[44px] flex items-center text-sm font-medium border-b-2 transition-colors ${
+                    active
+                      ? 'border-zen-moss-600 text-zen-moss-700'
+                      : 'border-transparent text-zen-ink-600 hover:text-zen-ink-800'
+                  }`}
+                >
+                  {page.label}
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Sections as a thumb-reach bar on phones */}
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-zen-stone-200"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        aria-label="Sections"
+      >
+        <div className="grid grid-cols-4">
+          {NAV_SECTIONS.map(section => {
+            const active = section === activeSection
+            return (
+              <Link
+                key={section.href}
+                href={section.href}
+                aria-current={active ? 'true' : undefined}
+                className={`h-16 flex flex-col items-center justify-center gap-1 text-xs font-medium ${
+                  active ? 'text-zen-moss-700' : 'text-zen-ink-600'
+                }`}
+              >
+                <section.icon className="w-5 h-5" aria-hidden="true" />
+                {section.label}
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
     </header>
   )
 }
