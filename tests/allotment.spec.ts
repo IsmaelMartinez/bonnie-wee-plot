@@ -955,15 +955,7 @@ test.describe('Allotment Infrastructure Areas', () => {
   })
 
   test('should allow adding infrastructure without a name', async ({ page }) => {
-    // First, enable edit mode by clicking the "Edit layout" / "Locked" button
-    const lockButton = page.locator('button').filter({ hasText: /Unlock to edit|Lock/ }).first()
-    await expect(lockButton).toBeVisible({ timeout: 5000 })
-    await lockButton.click()
-
-    // Wait for edit mode to activate
-    const addAreaButton = page.locator('button').filter({ hasText: 'Add Area' })
-    await expect(addAreaButton).toBeEnabled({ timeout: 3000 })
-    await addAreaButton.click()
+    await page.getByRole('button', { name: 'Add your first bed' }).click()
 
     // Wait for dialog
     const dialog = page.getByRole('dialog')
@@ -998,15 +990,7 @@ test.describe('Allotment Infrastructure Areas', () => {
   })
 
   test('should use custom name if provided for infrastructure', async ({ page }) => {
-    // First, enable edit mode by clicking the "Edit layout" / "Locked" button
-    const lockButton = page.locator('button').filter({ hasText: /Unlock to edit|Lock/ }).first()
-    await expect(lockButton).toBeVisible({ timeout: 5000 })
-    await lockButton.click()
-
-    // Wait for edit mode to activate
-    const addAreaButton = page.locator('button').filter({ hasText: 'Add Area' })
-    await expect(addAreaButton).toBeEnabled({ timeout: 3000 })
-    await addAreaButton.click()
+    await page.getByRole('button', { name: 'Add your first bed' }).click()
 
     // Wait for dialog
     const dialog = page.getByRole('dialog')
