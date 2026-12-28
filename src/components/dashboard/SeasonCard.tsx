@@ -34,12 +34,12 @@ export default function SeasonCard({ seasonalPhase, currentMonth, theme }: Seaso
       </div>
 
       {/* Content */}
-      <div className="relative z-10 p-8 md:p-10">
-        <div className="flex items-start gap-6">
+      <div className="relative z-10 px-6 py-5">
+        <div className="flex items-start gap-4">
           {/* Seasonal emoji - large, contemplative */}
           <div className="flex-shrink-0">
             <span
-              className="text-5xl md:text-6xl block drop-shadow-lg"
+              className="text-4xl block drop-shadow-lg"
               role="img"
               aria-label={seasonalPhase.name}
             >
@@ -49,13 +49,13 @@ export default function SeasonCard({ seasonalPhase, currentMonth, theme }: Seaso
 
           {/* Content */}
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium tracking-wide uppercase mb-2 text-white/70">
+            <p className="text-sm font-medium tracking-wide uppercase mb-1 text-white/70">
               {monthName}
             </p>
-            <h2 className="text-2xl md:text-3xl mb-3 text-white font-display">
+            <h2 className="text-2xl mb-1 text-white font-display">
               {seasonalPhase.name}
             </h2>
-            <p className="text-white/90 text-lg leading-relaxed">
+            <p className="text-white/90 leading-relaxed">
               {seasonalPhase.action}
             </p>
           </div>
