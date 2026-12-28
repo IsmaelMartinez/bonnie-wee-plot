@@ -326,7 +326,7 @@ test.describe('Onboarding Wizard - Back Navigation', () => {
     await expect(page.getByText('Getting Started')).toBeVisible()
 
     // Click Back
-    await page.getByText('Back').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click()
 
     // Should be back on Screen 1
     await expect(page.getByText('Welcome to Bonnie Wee Plot')).toBeVisible()
@@ -350,7 +350,7 @@ test.describe('Onboarding Wizard - Back Navigation', () => {
     await expect(page.getByText('Seasonal Calendar')).toBeVisible()
 
     // Go back
-    await page.getByText('Back').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click()
 
     // Select a different path
     await page.getByText('I have a plot to plan').click()

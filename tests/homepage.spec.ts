@@ -96,82 +96,41 @@ test.describe('Homepage and Navigation', () => {
   });
 });
 
-test.describe('More Dropdown Navigation', () => {
+test.describe('Section navigation', () => {
   test.beforeEach(async ({ page }) => {
     await skipOnboarding(page)
   })
 
-  test('should display More dropdown button on desktop', async ({ page }) => {
+  test('desktop: sections in the header, their pages as tabs', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
 
-    // Look for More button in navigation header
-    const moreButton = page.locator('header button').filter({ hasText: 'More' });
-    await expect(moreButton).toBeVisible();
-  });
+    const header = page.locator('header').first();
+    await header.getByRole('link', { name: 'Plot', exact: true }).click();
+    await expect(page).toHaveURL(/allotment/);
 
-  test('should open More dropdown and show links', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
-
-    // Click on More to open dropdown
-    const moreButton = page.locator('header button').filter({ hasText: 'More' });
-    await moreButton.click();
-
-    // Settings link is in dropdown, About is not
-    await expect(page.locator('a[href^="/settings"]')).toBeVisible();
-    await expect(page.locator('a[href^="/about"]')).toBeHidden();
-  });
-
-  test('should navigate to Compost from primary nav', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/');
-
-    // Compost is in primary nav
-    const compostLink = page.getByRole('link', { name: /Compost/i });
-    await expect(compostLink).toBeVisible();
-    await compostLink.click();
-
+    await page.getByRole('link', { name: 'Compost', exact: true }).click();
     await expect(page).toHaveURL(/compost/);
   });
 
-  test('should navigate to This Month from primary navigation', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
+  test('This Month sits with Today', async ({ page }) => {
     await page.goto('/');
-
-    // This Month is now in primary navigation (not dropdown)
-    const thisMonthLink = page.getByRole('link', { name: /This Month/i });
-    await expect(thisMonthLink).toBeVisible();
-    await thisMonthLink.click();
-
+    await page.getByRole('link', { name: 'This Month', exact: true }).click();
     await expect(page).toHaveURL(/this-month/);
   });
 
-  test('should show mobile menu button on mobile', async ({ page }) => {
+  test('phone: all four sections and settings are one tap away', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/');
 
-    // Look for mobile menu button in header (the lg:hidden button)
-    const mobileMenuButton = page.locator('header button.lg\\:hidden');
-    await expect(mobileMenuButton).toBeVisible();
-  });
+    const sections = page.getByRole('navigation', { name: 'Sections' }).filter({ visible: true });
+    for (const name of ['Today', 'Plot', 'Log', 'Guide']) {
+      await expect(sections.getByRole('link', { name, exact: true })).toBeInViewport();
+    }
+    await sections.getByRole('link', { name: 'Guide', exact: true }).click();
+    await expect(page).toHaveURL(/plants/);
 
-  test('should open mobile menu and show navigation links', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto('/');
-
-    // Wait for hamburger button to be visible
-    const menuButton = page.getByLabel('Open menu');
-    await expect(menuButton).toBeVisible();
-
-    // Click to open menu
-    await menuButton.click();
-
-    // Wait for mobile menu to open - button should change to "Close menu"
-    await expect(page.getByLabel('Close menu')).toBeVisible();
-
-    // Verify navigation links are visible in the mobile menu
-    await expect(page.locator('a').filter({ hasText: 'Today' }).last()).toBeVisible();
-    await expect(page.locator('a').filter({ hasText: 'Allotment' }).last()).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/settings/);
   });
 });

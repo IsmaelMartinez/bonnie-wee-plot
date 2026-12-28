@@ -67,19 +67,13 @@ async function ensureRotationBedExists(page: import('@playwright/test').Page) {
     .catch(() => false)
 
   if (!hasItems) {
-    // Check if we're on desktop (Unlock/Lock button visible) or mobile
-    const editButton = page.locator('button').filter({ hasText: /Unlock to edit|Lock/ }).first()
-    const isDesktop = await editButton.isVisible({ timeout: 2000 }).catch(() => false)
+    // An empty plot offers one button to start with
+    const addFirstBed = page.getByRole('button', { name: 'Add your first bed' })
+    const isDesktop = await addFirstBed.isVisible().catch(() => false)
 
     if (isDesktop) {
       // Desktop: use UI to create area
-      // Enter edit mode by clicking the locked/edit button
-      await editButton.click()
-
-      // Wait for Add Area button to be enabled (indicates edit mode is active)
-      const addAreaButton = page.locator('button').filter({ hasText: 'Add Area' })
-      await expect(addAreaButton).toBeEnabled({ timeout: 3000 })
-      await addAreaButton.click()
+      await addFirstBed.click()
 
       // Wait for dialog to open
       const dialog = page.getByRole('dialog')
