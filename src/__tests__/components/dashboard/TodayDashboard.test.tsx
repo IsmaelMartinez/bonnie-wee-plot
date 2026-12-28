@@ -5,7 +5,12 @@ const todayDataMock = vi.fn()
 const allotmentMock = vi.fn()
 
 vi.mock('@/hooks/useTodayData', () => ({ useTodayData: () => todayDataMock() }))
-vi.mock('@/hooks/useAllotment', () => ({ useAllotment: () => allotmentMock() }))
+vi.mock('@/hooks/useAllotment', () => ({
+  useAllotment: () => {
+    const value = allotmentMock()
+    return { ...value, currentSeason: value.data.seasons[0] }
+  },
+}))
 vi.mock('@/hooks/useOptionalAuth', () => ({ useOptionalAuth: () => ({ isSignedIn: false }) }))
 vi.mock('@/contexts/AitorChatContext', () => ({ useAitorChat: () => ({ openChat: vi.fn() }) }))
 

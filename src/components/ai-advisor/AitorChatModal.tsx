@@ -107,7 +107,11 @@ export default function AitorChatModal() {
 
   // Load allotment data for context
   const allotment = useAllotment()
-  const { data: allotmentData, currentSeason, selectedYear, getAreasByKind, mutate, updateMeta } = allotment
+  const { data: allotmentData, getAreasByKind, mutate, updateMeta } = allotment
+  // The chat lives in the layout and never remounts, so read the planning year
+  // from the doc: the hook's own copy goes stale when the plot page changes it.
+  const selectedYear = allotmentData?.currentYear ?? new Date().getFullYear()
+  const currentSeason = allotmentData?.seasons.find(s => s.year === selectedYear) ?? null
 
   const handleDisableAitor = useCallback(() => {
     updateMeta({ aiAdvisorEnabled: false })

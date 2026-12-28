@@ -79,7 +79,7 @@ export function useTodayData(): TodayData {
     getAllAreas,
     updateMeta,
     addCareLog,
-  } = useAllotment()
+  } = useAllotment({ season: 'calendar' })
 
   // Current month (1-12 for January-December, matching vegetable database)
   const currentMonth = useMemo(() => new Date().getMonth() + 1, [])

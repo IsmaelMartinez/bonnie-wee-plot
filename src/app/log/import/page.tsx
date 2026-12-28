@@ -54,7 +54,7 @@ export default function PhotoImportPage() {
     selectedYear,
     getAllAreas,
     addCareLog,
-  } = useAllotment()
+  } = useAllotment({ season: 'calendar' })
 
   const [parsing, setParsing] = useState(false)
   const [result, setResult] = useState<DraftPipelineResult | null>(null)

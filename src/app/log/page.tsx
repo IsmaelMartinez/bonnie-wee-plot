@@ -84,7 +84,7 @@ export default function QuickLogPage() {
     getAllAreas,
     getPlantings,
     addCareLog,
-  } = useAllotment()
+  } = useAllotment({ season: 'calendar' })
 
   const [bedId, setBedId] = useState<string | null>(null)
   const [event, setEvent] = useState<EventConfig | null>(null)

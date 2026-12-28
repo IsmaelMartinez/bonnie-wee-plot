@@ -70,7 +70,7 @@ export default function TodayDashboard() {
   const showLocationPrompt = !hasCoordinates && hasWaterTasks
 
   // Frost banner: tonight's forecast minimum + tender plantings in current season.
-  const { data, updateMeta } = useAllotment()
+  const { data, currentSeason, updateMeta } = useAllotment({ season: 'calendar' })
   const { isSignedIn } = useOptionalAuth()
   const { openChat } = useAitorChat()
   const showAitorOptIn =
@@ -82,7 +82,6 @@ export default function TodayDashboard() {
   // todayLocal() helper in useTodayData.ts.
   const todayIso = new Date().toLocaleDateString('en-CA')
   const tonightMinC = rainfall?.forecast?.[0]?.tempMinC ?? Infinity
-  const currentSeason = data?.seasons.find((s) => s.year === data.currentYear)
   const layoutAreas = data?.layout.areas ?? []
   const affectedAreas: FrostAffectedArea[] = []
   if (tonightMinC <= 0 && currentSeason) {

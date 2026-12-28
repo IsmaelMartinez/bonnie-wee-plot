@@ -206,7 +206,7 @@ export default function ThisMonthPage() {
   const [showCalendar, setShowCalendar] = useState(true)
 
   // Load allotment data for personalization
-  const { data: allotmentData, currentSeason, isLoading, getAreasByKind } = useAllotment()
+  const { data: allotmentData, currentSeason, isLoading, getAreasByKind } = useAllotment({ season: 'calendar' })
 
   // Auto-select current month on page load
   useEffect(() => {

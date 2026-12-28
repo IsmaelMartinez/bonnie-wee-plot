@@ -181,6 +181,26 @@ describe('useAllotmentData year rollover', () => {
     expect(result.current.data!.seasons.filter(s => s.year === 2026)).toHaveLength(1)
   })
 
+  it('keeps calendar-season consumers on this year while the plot page plans another', async () => {
+    const fixture = makeFixture()
+    fixture.seasons.push({ ...fixture.seasons[0], year: 2027, status: 'planned' })
+    await persistDocToIndexedDB(fixture)
+
+    vi.setSystemTime(new Date('2026-12-28T09:00:00'))
+    const plot = renderHook(() => useAllotmentData())
+    await waitFor(() => expect(plot.result.current.data).not.toBeNull())
+    act(() => plot.result.current.selectYear(2027))
+    plot.unmount()
+
+    const { result } = renderHook(() => ({
+      plot: useAllotmentData(),
+      today: useAllotmentData({ season: 'calendar' }),
+    }))
+    await waitFor(() => expect(result.current.plot.selectedYear).toBe(2027))
+    expect(result.current.today.selectedYear).toBe(2026)
+    expect(result.current.today.currentSeason?.year).toBe(2026)
+  })
+
   it('creates exactly one 2027 season when several consumers mount together', async () => {
     await persistDocToIndexedDB()
 

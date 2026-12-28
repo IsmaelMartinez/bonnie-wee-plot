@@ -43,7 +43,7 @@ import { PhysicalBedId, RotationGroup, AllotmentItemRef, AllotmentItemType } fro
 import type { SaveStatus, SyncStatus } from '@/types/storage'
 
 // Import sub-hooks
-import { useAllotmentData, type MutateFn } from './allotment/useAllotmentData'
+import { useAllotmentData, type MutateFn, type UseAllotmentOptions } from './allotment/useAllotmentData'
 import { useAllotmentAreas } from './allotment/useAllotmentAreas'
 import { useAllotmentVarieties } from './allotment/useAllotmentVarieties'
 import { useAllotmentPlantings } from './allotment/useAllotmentPlantings'
@@ -191,9 +191,9 @@ export type UseAllotmentReturn = UseAllotmentState & UseAllotmentActions
 
 // ============ HOOK IMPLEMENTATION ============
 
-export function useAllotment(): UseAllotmentReturn {
+export function useAllotment(options?: UseAllotmentOptions): UseAllotmentReturn {
   // Phase 1: Core data management
-  const dataHook = useAllotmentData()
+  const dataHook = useAllotmentData(options)
   const {
     data,
     mutate,
