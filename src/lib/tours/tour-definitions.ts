@@ -39,10 +39,10 @@ export const tourDefinitions: Record<TourId, TourDefinition> = {
         },
       },
       {
-        element: '[data-tour="quick-actions"]',
+        element: '[data-tour="season-focus"]',
         popover: {
-          title: 'Navigate Quickly',
-          description: 'These shortcuts take you to the main sections: plan your beds, check the calendar, manage seeds, or browse the plant guide.',
+          title: 'What Matters Now',
+          description: 'Three next steps for this time of year: planning in winter, sowing in spring, growing in summer, harvesting in autumn. The first unfinished one is highlighted.',
           side: 'bottom',
           align: 'center',
         },
@@ -110,46 +110,19 @@ export const tourDefinitions: Record<TourId, TourDefinition> = {
         },
       },
       {
-        element: '[data-tour="sowing-section"]',
+        element: '[data-tour="month-guide"]',
         popover: {
-          title: 'Time to Sow',
-          description: 'These lists are tailored for Scottish conditions — shorter summers, later last frosts. Indoor sowing gives you a head start!',
-          side: 'right',
-          align: 'start',
-        },
-      },
-      {
-        element: '[data-tour="plantout-section"]',
-        popover: {
-          title: 'Plant Out',
-          description: 'Seedlings and transplants that are ready to go outside this month. Harden off gradually before planting.',
-          side: 'left',
-          align: 'start',
-        },
-      },
-      {
-        element: '[data-tour="harvest-section"]',
-        popover: {
-          title: 'Harvest Time',
-          description: 'The best bit! These crops are typically ready to pick this month. Nothing beats fresh veg straight from your plot.',
-          side: 'right',
-          align: 'start',
-        },
-      },
-      {
-        element: '[data-tour="keytasks-section"]',
-        popover: {
-          title: 'Key Tasks',
-          description: 'Essential jobs for the month — weeding, feeding, pest control, and general plot maintenance to keep things on track.',
-          side: 'left',
-          align: 'start',
+          title: 'The Month on Scottish Plots',
+          description: 'What to sow, plant out and harvest, and the jobs to get through, for Scottish conditions with shorter summers and later frosts.',
+          side: 'top',
+          align: 'center',
         },
       },
       {
         element: '[data-tour="monthly-tips"]',
         popover: {
           title: 'Tips & Insights',
-          description: 'Scroll horizontally for weather forecasts, gardening tips, and expert advice on composting, rotation, and more.',
+          description: 'Tap a heading for the month\'s weather, composting, rotation and companion planting advice.',
           side: 'top',
           align: 'center',
         },
@@ -166,16 +139,16 @@ export const tourDefinitions: Record<TourId, TourDefinition> = {
         element: '[data-tour="year-selector"]',
         popover: {
           title: 'Plan Across Years',
-          description: 'Switch between seasons to plan next year or review what you grew before. The + button adds new years for planning ahead.',
+          description: 'Switch between seasons to plan next year or review what you grew before. The Plan button starts next year.',
           side: 'bottom',
           align: 'center',
         },
       },
       {
-        element: '[data-tour="season-status"]',
+        element: '[data-tour="empty-beds"]',
         popover: {
-          title: 'Quick Planning Status',
-          description: 'At a glance: how many beds still need plants, and varieties you might want to consider from last year.',
+          title: 'Fill the Gaps',
+          description: 'Beds with nothing in them yet for this season. Tap a suggested crop to add it, or choose your own.',
           side: 'bottom',
           align: 'center',
         },

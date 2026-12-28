@@ -8,12 +8,7 @@ import {
   Shovel,
   Carrot,
   CheckCircle,
-  Recycle,
-  RotateCcw,
-  Users,
   Leaf,
-  Cloud,
-  Lightbulb,
   Home,
   MapPin,
   ChevronDown,
@@ -31,7 +26,7 @@ import {
   type MonthKey
 } from '@/data/scotland-calendar'
 import { BED_COLORS } from '@/data/allotment-layout'
-import { Scissors, Droplet, TreeDeciduous, Layers } from 'lucide-react'
+import { Scissors, Droplet, TreeDeciduous } from 'lucide-react'
 import PageTour from '@/components/onboarding/PageTour'
 
 // Month selector button component
@@ -50,44 +45,20 @@ function MonthButton({
   return (
     <button
       onClick={onClick}
-      className={`relative px-2 sm:px-3 py-2.5 rounded-zen text-xs sm:text-sm font-medium transition whitespace-nowrap min-h-[44px] ${
+      aria-pressed={isSelected}
+      className={`relative rounded-zen text-sm font-medium transition min-h-[44px] ${
         isSelected
           ? 'bg-zen-moss-600 text-white'
           : 'bg-white text-zen-ink-700 hover:bg-zen-stone-50 border border-zen-stone-200'
       }`}
     >
-      <span className="hidden sm:inline">{data.emoji} {data.month.slice(0, 3)}</span>
-      <span className="sm:hidden">{data.emoji} {data.month.slice(0, 1)}</span>
+      {data.month.slice(0, 3)}
       {isCurrentMonth && (
-        <span className="absolute -top-1 -right-1 z-10 w-2.5 h-2.5 bg-zen-moss-500 rounded-full animate-pulse border-2 border-zen-stone-50" />
+        <span className="absolute -top-1 -right-1 z-10 w-2.5 h-2.5 bg-zen-moss-500 rounded-full border-2 border-zen-stone-50" />
       )}
     </button>
   )
 }
-
-// Task list component
-function TaskList({
-  items,
-  emptyMessage = 'Nothing this month'
-}: {
-  items: string[]
-  emptyMessage?: string
-}) {
-  if (items.length === 0) {
-    return <p className="text-zen-stone-500 text-sm italic">{emptyMessage}</p>
-  }
-  return (
-    <ul className="space-y-2">
-      {items.map((item, index) => (
-        <li key={index} className="flex items-start">
-          <span className="text-zen-moss-500 mr-2 mt-1">•</span>
-          <span className="text-zen-ink-700 text-sm">{item}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -203,7 +174,7 @@ function MaintenanceCard({ task }: { task: MaintenanceTask }) {
 
 export default function ThisMonthPage() {
   const [selectedMonth, setSelectedMonth] = useState<MonthKey>('january')
-  const [showCalendar, setShowCalendar] = useState(true)
+  const [showCalendar, setShowCalendar] = useState(false)
 
   // Load allotment data for personalization
   const { data: allotmentData, currentSeason, isLoading, getAreasByKind } = useAllotment({ season: 'calendar' })
@@ -400,24 +371,15 @@ export default function ThisMonthPage() {
   
   return (
     <div className="min-h-screen bg-zen-stone-50 zen-texture">
-      <div className="container mx-auto px-4 py-10 max-w-5xl">
-        {/* Header */}
-        <header className="mb-10">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-baseline gap-3">
-              <Calendar className="w-6 h-6 text-zen-moss-600" />
-              <h1 className="text-zen-ink-900">This Month</h1>
-            </div>
-            <PageTour tourId="this-month" />
-          </div>
-          <p className="text-zen-stone-500 text-lg">
-            Seasonal tasks for Scottish gardens
-          </p>
+      <div className="container mx-auto px-4 py-6 max-w-4xl">
+        <header className="mb-6 flex items-center justify-between gap-3">
+          <h1 className="text-zen-ink-900">This Month</h1>
+          <PageTour tourId="this-month" />
         </header>
 
         {/* Month Selector + Planting Calendar */}
-        <div className="mb-8" data-tour="month-selector">
-          <div className="flex gap-2 overflow-x-auto pb-2 pt-2 justify-center flex-wrap">
+        <div className="mb-6" data-tour="month-selector">
+          <div className="grid grid-cols-6 md:grid-cols-12 gap-2">
             {MONTH_KEYS.map((monthKey) => (
               <MonthButton
                 key={monthKey}
@@ -428,43 +390,12 @@ export default function ThisMonthPage() {
               />
             ))}
           </div>
-
-          {/* Planting Calendar - Collapsible */}
-          {!isLoading && calendarPlantings.length > 0 && (
-            <div className="mt-4" data-tour="planting-calendar">
-              <button
-                onClick={() => setShowCalendar(!showCalendar)}
-                className="w-full flex items-center justify-between text-sm text-zen-stone-500 hover:text-zen-moss-700 transition py-2"
-                aria-expanded={showCalendar}
-                aria-controls="planting-calendar-content"
-              >
-                <span className="flex items-center">
-                  <Calendar className="w-4 h-4 mr-1.5" />
-                  Planting Calendar
-                </span>
-                {showCalendar ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
-              </button>
-              {showCalendar && (
-                <div id="planting-calendar-content" className="mt-2">
-                  <UnifiedCalendar
-                    plantings={calendarPlantings}
-                    currentMonth={MONTH_KEYS.indexOf(selectedMonth) + 1}
-                    onMonthClick={(m) => setSelectedMonth(MONTH_KEYS[m - 1])}
-                  />
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Month Overview */}
-        <div className="zen-card p-6 mb-8" data-tour="month-overview">
+        <div className="mb-6" data-tour="month-overview">
           <div className="flex items-start">
-            <span className="text-4xl mr-4">{data.emoji}</span>
+            <span className="text-4xl mr-4" aria-hidden="true">{data.emoji}</span>
             <div>
               <h2 className="text-xl font-display text-zen-ink-800 mb-2">{data.month}</h2>
               <p className="text-zen-stone-600 leading-relaxed">{data.overview}</p>
@@ -474,7 +405,7 @@ export default function ThisMonthPage() {
 
         {/* Personalized Section - Your Garden This Month (unified: annuals + trees & perennials) */}
         {!isLoading && hasAnyPlantings && (
-          <div className="zen-card p-6 mb-8 border-zen-moss-200 bg-zen-moss-50/30" data-tour="your-garden">
+          <div className="zen-card p-4 sm:p-6 mb-6 border-zen-moss-200 bg-zen-moss-50/30" data-tour="your-garden">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
                 <MapPin className="w-5 h-5 text-zen-moss-600 mr-2" />
@@ -585,163 +516,113 @@ export default function ThisMonthPage() {
               </div>
             )}
 
-            {/* Trees & Perennials subsection */}
-            {hasPermanentPlantings && (
+            {personalizedMaintenance.tasks.length > 0 && (
               <div className={hasAnnualPlantings ? 'mt-6 pt-5 border-t border-zen-moss-200' : ''}>
-                <div className="flex items-center mb-3">
+                <h4 className="text-sm font-medium text-zen-ink-700 mb-2 flex items-center">
                   <TreeDeciduous className="w-4 h-4 text-zen-moss-600 mr-2" />
-                  <h4 className="text-sm font-medium text-zen-ink-700">Trees & Perennials</h4>
-                </div>
-
-                {/* List user's permanent plantings */}
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {personalizedMaintenance.plantings.map((area: Area) => (
-                    <span
-                      key={area.id}
-                      className="inline-flex items-center px-2 py-1 rounded-zen bg-white/70 border border-zen-moss-200 text-sm text-zen-ink-700"
-                    >
-                      {area.kind === 'tree' && '🌳'}
-                      {area.kind === 'berry' && '🫐'}
-                      {area.kind === 'perennial-bed' && '🥬'}
-                      {area.kind === 'herb' && '🌿'}
-                      <span className="ml-1">{area.name}</span>
-                    </span>
+                  Trees & Perennials
+                </h4>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {personalizedMaintenance.tasks.map((task, index) => (
+                    <MaintenanceCard key={`personal-${task.vegetable.id}-${task.type}-${index}`} task={task} />
                   ))}
                 </div>
+              </div>
+            )}
 
-                {/* Personalized maintenance tasks */}
-                {personalizedMaintenance.tasks.length > 0 ? (
-                  <div>
-                    <h4 className="text-sm font-medium text-zen-ink-700 mb-2">Maintenance for {data.month}</h4>
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {personalizedMaintenance.tasks.map((task, index) => (
-                        <MaintenanceCard key={`personal-${task.vegetable.id}-${task.type}-${index}`} task={task} />
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-zen-stone-500 italic">
-                    No specific maintenance tasks for your trees and perennials this month.
-                  </p>
-                )}
+            {!hasAnnualPlantings && personalizedMaintenance.tasks.length === 0 && (
+              <p className="text-sm text-zen-stone-600">Nothing to do for your trees and perennials.</p>
+            )}
+          </div>
+        )}
+
+        {!isLoading && !hasAnyPlantings && (
+          <p className="mb-6 text-sm text-zen-stone-600">
+            <Link href="/allotment" className="text-zen-moss-700 underline">Add what you grow</Link>{' '}
+            and this page will pick out your own jobs for the month.
+          </p>
+        )}
+
+        {/* Planting Calendar - Collapsible */}
+        {!isLoading && calendarPlantings.length > 0 && (
+          <div className="mb-6" data-tour="planting-calendar">
+            <button
+              onClick={() => setShowCalendar(!showCalendar)}
+              className="w-full min-h-[44px] flex items-center justify-between text-sm font-medium text-zen-ink-600 hover:text-zen-moss-700 transition"
+              aria-expanded={showCalendar}
+              aria-controls="planting-calendar-content"
+            >
+              <span className="flex items-center">
+                <Calendar className="w-4 h-4 mr-1.5" />
+                Your planting calendar
+              </span>
+              {showCalendar ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+            {showCalendar && (
+              <div id="planting-calendar-content" className="mt-2">
+                <UnifiedCalendar
+                  plantings={calendarPlantings}
+                  currentMonth={MONTH_KEYS.indexOf(selectedMonth) + 1}
+                  onMonthClick={(m) => setSelectedMonth(MONTH_KEYS[m - 1])}
+                />
               </div>
             )}
           </div>
         )}
 
-        {/* No plantings prompt */}
-        {!isLoading && !hasAnyPlantings && (
-          <div className="zen-card p-6 mb-8 text-center border-zen-water-200 bg-zen-water-50/30">
-            <Sprout className="w-10 h-10 text-zen-water-400 mx-auto mb-3" />
-            <h3 className="text-lg font-display text-zen-water-800 mb-2">Track Your Garden</h3>
-            <p className="text-zen-water-600 mb-4">
-              Add your plantings to get personalized recommendations for {data.month}
-            </p>
-            <Link
-              href="/allotment"
-              className="zen-btn-primary"
-            >
-              <MapPin className="w-4 h-4" />
-              Manage My Allotment
-            </Link>
-          </div>
-        )}
-
-        {/* Main Content Grid */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
-          {/* Sowing Section */}
-          <div className="zen-card p-6" data-tour="sowing-section">
-            <div className="flex items-center mb-4">
-              <Sprout className="w-5 h-5 text-zen-moss-600 mr-2" />
-              <h3 className="font-display text-zen-ink-800">What to Sow</h3>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <h4 className="text-sm font-medium text-zen-ink-700 mb-2 flex items-center">
-                  <Home className="w-4 h-4 mr-1 text-zen-stone-400" /> Indoors
-                </h4>
-                <TaskList
-                  items={data.sowIndoors}
-                  emptyMessage="No indoor sowing this month"
-                />
-              </div>
-
-              <div className="border-t border-zen-stone-100 pt-4">
-                <h4 className="text-sm font-medium text-zen-ink-700 mb-2 flex items-center">
-                  <Cloud className="w-4 h-4 mr-1 text-zen-stone-400" /> Outdoors
-                </h4>
-                <TaskList
-                  items={data.sowOutdoors}
-                  emptyMessage="No outdoor sowing this month"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Plant Out Section */}
-          <div className="zen-card p-6" data-tour="plantout-section">
-            <div className="flex items-center mb-4">
-              <Shovel className="w-5 h-5 text-zen-kitsune-600 mr-2" />
-              <h3 className="font-display text-zen-ink-800">Plant Out</h3>
-            </div>
-            <TaskList
-              items={data.plantOut}
-              emptyMessage="Nothing to plant out this month"
-            />
-          </div>
-
-          {/* Harvest Section */}
-          <div className="zen-card p-6" data-tour="harvest-section">
-            <div className="flex items-center mb-4">
-              <Carrot className="w-5 h-5 text-zen-kitsune-600 mr-2" />
-              <h3 className="font-display text-zen-ink-800">Ready to Harvest</h3>
-            </div>
-            <TaskList
-              items={data.harvest}
-              emptyMessage="The hungry gap – not much to harvest"
-            />
-          </div>
-
-          {/* Key Tasks Section */}
-          <div className="zen-card p-6" data-tour="keytasks-section">
-            <div className="flex items-center mb-4">
-              <CheckCircle className="w-5 h-5 text-zen-water-600 mr-2" />
-              <h3 className="font-display text-zen-ink-800">Key Tasks</h3>
-            </div>
-            <TaskList items={data.tasks} />
-          </div>
-        </div>
-
-        {/* Tips & Insights Carousel */}
-        <div className="mb-8" data-tour="monthly-tips">
-          <h3 className="font-display text-zen-ink-800 mb-4">Tips & Insights</h3>
-          <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory -mx-4 px-4" tabIndex={0} role="region" aria-label="Tips and insights carousel">
+        {/* General guide for the month. Only lists with something in them. */}
+        <section className="zen-card p-4 sm:p-6 mb-6" aria-labelledby="month-guide" data-tour="month-guide">
+          <h3 id="month-guide" className="font-display text-xl text-zen-ink-800 mb-4">
+            On Scottish plots in {data.month}
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-x-8 gap-y-6">
             {[
-              { icon: Cloud, title: 'Weather', content: data.weather, borderColor: 'border-l-zen-water-400', iconColor: 'text-zen-water-600' },
-              { icon: Lightbulb, title: 'Tip of the Month', content: data.tip, borderColor: 'border-l-zen-kitsune-400', iconColor: 'text-zen-kitsune-600' },
-              { icon: Layers, title: 'Soil Care', content: 'Add compost and organic matter to improve structure. Mulch bare soil to retain moisture.', borderColor: 'border-l-amber-400', iconColor: 'text-amber-600' },
-              { icon: Recycle, title: 'Composting', content: data.composting, borderColor: 'border-l-zen-moss-400', iconColor: 'text-zen-moss-600' },
-              { icon: RotateCcw, title: 'Crop Rotation', content: data.rotation, borderColor: 'border-l-zen-water-400', iconColor: 'text-zen-water-600' },
-              { icon: Users, title: 'Companions', content: data.companions, borderColor: 'border-l-zen-sakura-400', iconColor: 'text-zen-sakura-600' },
-              { icon: Leaf, title: 'Organic', content: data.organic, borderColor: 'border-l-zen-kitsune-400', iconColor: 'text-zen-kitsune-600' },
-            ].map((card) => (
-              <div
-                key={card.title}
-                className={`w-64 flex-shrink-0 snap-start zen-card p-4 border-l-4 ${card.borderColor}`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <card.icon className={`w-4 h-4 ${card.iconColor}`} />
-                  <h4 className="font-medium text-sm text-zen-ink-800">{card.title}</h4>
-                </div>
-                <p className="text-sm text-zen-stone-600 leading-relaxed line-clamp-3">{card.content}</p>
+              { icon: CheckCircle, title: 'Jobs', items: data.tasks },
+              { icon: Carrot, title: 'Ready to harvest', items: data.harvest },
+              { icon: Home, title: 'Sow indoors', items: data.sowIndoors },
+              { icon: Sprout, title: 'Sow outdoors', items: data.sowOutdoors },
+              { icon: Shovel, title: 'Plant out', items: data.plantOut },
+            ].filter(list => list.items.length > 0).map(({ icon: Icon, title, items }) => (
+              <div key={title}>
+                <h4 className="text-sm font-medium text-zen-ink-700 mb-2 flex items-center">
+                  <Icon className="w-4 h-4 mr-2 text-zen-moss-600" aria-hidden="true" />
+                  {title}
+                </h4>
+                <ul className="space-y-1.5 text-sm text-zen-ink-700 list-disc pl-5 marker:text-zen-moss-500">
+                  {items.map(item => <li key={item}>{item}</li>)}
+                </ul>
               </div>
             ))}
           </div>
-        </div>
+        </section>
+
+        <section className="mb-6" aria-labelledby="month-tips" data-tour="monthly-tips">
+          <h3 id="month-tips" className="font-display text-xl text-zen-ink-800 mb-2">Good to know</h3>
+          <div className="zen-card divide-y divide-zen-stone-100">
+            {[
+              { title: 'Tip of the month', content: data.tip },
+              { title: 'Weather', content: data.weather },
+              { title: 'Composting', content: data.composting },
+              { title: 'Crop rotation', content: data.rotation },
+              { title: 'Companions', content: data.companions },
+              { title: 'Organic growing', content: data.organic },
+            ].filter(tip => tip.content).map((tip, i) => (
+              <details key={tip.title} open={i === 0} className="px-4">
+                <summary className="min-h-[44px] flex items-center cursor-pointer text-sm font-medium text-zen-ink-700">
+                  {tip.title}
+                </summary>
+                <p className="pb-4 text-sm text-zen-stone-600 leading-relaxed">{tip.content}</p>
+              </details>
+            ))}
+          </div>
+        </section>
 
         {/* Footer Note */}
-        <footer className="mt-16 pt-8 border-t border-zen-stone-200 text-center">
+        <footer className="mt-8 pt-6 border-t border-zen-stone-200 text-center">
           <p className="text-sm text-zen-stone-400">
             All dates are approximate and based on central Scotland conditions.
             Adjust for your local area – highlands may be 2-3 weeks behind,
