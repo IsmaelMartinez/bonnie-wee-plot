@@ -346,14 +346,16 @@ function SeedsPageContent() {
         )}
 
         {/* Add button and Expand/Collapse */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+        <div className="flex justify-between items-center gap-3 mb-4">
           <div className="flex gap-2 items-center">
-            <button
-              onClick={allExpanded ? collapseAll : expandAll}
-              className="text-sm text-zen-moss-700 hover:text-zen-moss-800 min-h-[44px] pr-2"
-            >
-              {allExpanded ? 'Collapse all' : 'Expand all'}
-            </button>
+            {groupNames.length > 0 && (
+              <button
+                onClick={allExpanded ? collapseAll : expandAll}
+                className="text-sm text-zen-moss-700 hover:text-zen-moss-800 min-h-[44px] pr-2"
+              >
+                {allExpanded ? 'Collapse all' : 'Expand all'}
+              </button>
+            )}
             <button
               onClick={() => setShowArchived(!showArchived)}
               className={`text-xs sm:text-sm min-h-[44px] px-2 transition ${
@@ -369,7 +371,7 @@ function SeedsPageContent() {
           </div>
           <button
             onClick={handleOpenAddDialog}
-            className="zen-btn-primary text-xs sm:text-sm min-h-[44px] self-end sm:self-auto"
+            className="zen-btn-primary text-xs sm:text-sm min-h-[44px]"
             data-tour="add-variety-btn"
           >
             <Plus className="w-4 h-4" />

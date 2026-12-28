@@ -149,9 +149,9 @@ Updated 2026-12-20 after the dependency and simplification uplift (WP-21). GitHu
 | 10 | merged 2026-12-20 | #716 |
 | 11 | ready (02 and 10 merged) | |
 | 12, 13 | blocked by 11, then 12 (13's other dependency, 01, is settled) | |
-| 14 | ready (08 merged) | |
+| 14 | done (2026-12-28) | |
 | 15 | blocked by 14 | |
-| 16 | ready, except the allotment page part, which waits for 14 | |
+| 16 | ready; the Seeds default year (D6) is done | |
 | 17 | blocked by 14 (03 merged) | |
 | 18 | ready (03 merged) | |
 | 19 | ready (09 merged) | |

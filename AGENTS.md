@@ -76,7 +76,7 @@ Query functions in `src/lib/variety-queries.ts`:
 
 `useAllotment` hook (`src/hooks/useAllotment.ts`) is the single source of truth for allotment state. It composes the domain hooks in `src/hooks/allotment/` over the Yjs storage engine (`useAllotmentData` → `useYjsDoc`, see ADR 027) and provides:
 - CRUD operations for plantings and maintenance tasks (all writes go through `mutate(fn)` against the SyncedStore proxy)
-- Year/bed selection
+- Year/bed selection. `useAllotment()` follows the year picked on the plot page; `useAllotment({ season: 'calendar' })` always uses today's year, for pages about what is happening now (Today, This Month, Log), so planning next year never moves them
 - No live cross-tab sync: `y-indexeddb` (9.x) has no BroadcastChannel, so another open tab only sees local edits after it reloads (or via cloud sync when signed in). `isSyncedFromOtherTab` actually fires for any non-local update, i.e. cloud merges
 - Cloud sync status via `useCloudSync`
 
@@ -98,6 +98,8 @@ Query functions in `src/lib/variety-queries.ts`:
 
 None of these modules writes allotment data to the live store (`storage-core` only writes the legacy hand-off blob): every live write goes through `mutate(fn)` on the Yjs store in the domain hooks, and `flushSave()` awaits IndexedDB persistence.
 
+Inside `mutate(fn)`, copy an object before placing it elsewhere in the store (`{ ...obj }`): SyncedStore throws if one live object sits in the tree twice.
+
 ### Date Calculator
 
 `src/lib/date-calculator.ts` provides personalized date calculations:
@@ -111,6 +113,14 @@ None of these modules writes allotment data to the live store (`storage-core` on
 `src/lib/task-generator.ts` generates automatic tasks for the Today dashboard based on plantings, areas, seed varieties, and the current month. Task types include harvest, sow-indoors, sow-outdoors, transplant, prune, feed, water, mulch, and succession — actionable jobs only. Date-based tasks (from actual sow dates) take priority over month-based tasks (from the vegetable database calendar), and a planting that already has a sow date never gets a month-based sow reminder. Perennial care tips (`careTips` on `Vegetable`) and "Glut of X?" preserve nudges are no longer Today tasks: care tips show on the plant's `/plants/[id]` page and preserving advice lives on `/preserving` (see ADR 025).
 
 The Today `TaskList` does not list generated tasks one by one: `groupGeneratedTasks()` (`src/lib/task-grouping.ts`) collapses them into one summary row per task type ("Harvest · Kale, Leeks and Parsnips"), with the most urgent badge, a ✓ that completes every task in the group, and an expander for the individual tasks. A type with a single task renders as the plain task row.
+
+### Season Focus and Planning Gaps
+
+`src/lib/season-focus.ts` picks three next steps for the time of year (plan Nov-Jan, sow Feb-May, grow Jun-Jul, harvest Aug-Oct) with live progress, shown by `SeasonFocusCard` at the top of Today. From August it plans next year. `src/lib/planning-gaps.ts` lists a season's empty beds with crop suggestions; `EmptyBedsCard` on the plot page adds one in a tap.
+
+### Navigation
+
+`src/config/navigation.ts` is the single list of sections and their pages: Today (Today, This Month), Plot (Beds, Seeds, Compost), Log (Quick Log, Season Review) and Guide (Plants, Preserving), with Settings behind the gear. `Navigation.tsx` shows the sections in the header on desktop and as a fixed bottom bar on phones, and the current section's pages as tabs. Add a page to a section there rather than adding a new top-level entry. `/allotment`, `/seeds` and `/season-review` accept `?year=`.
 
 ### Vegetable Database
 
@@ -209,8 +219,8 @@ Aitor is opt-in per user. `AitorAuthGate` (`src/components/ai-advisor/AitorAuthG
 
 ### Component Organization
 
-- `src/components/allotment/` - allotment grid, bed items, area/planting forms, `details/` panels (bed, permanent, infrastructure, care log, harvest)
-- `src/components/dashboard/` - Today dashboard (task list, weather, frost and Aitor opt-in banners)
+- `src/components/allotment/` - allotment grid, bed items, area/planting forms, year picker, `details/` panels (bed, permanent, infrastructure, care log, harvest; in the sidebar from 1024px, in a dialog below that)
+- `src/components/dashboard/` - Today dashboard (season focus, task list, weather, frost and Aitor opt-in banners)
 - `src/components/garden-planner/` - `UnifiedCalendar` only
 - `src/components/ai-advisor/` - Aitor chat (auth gate, modal, tool-call confirmation)
 - `src/components/settings/` - Settings Data tab, cloud history, AI quota
@@ -227,7 +237,7 @@ Aitor is opt-in per user. `AitorAuthGate` (`src/components/ai-advisor/AitorAuthG
 
 `src/config/release-visibility.ts` exports boolean constants that gate advanced features (most are off for the first release). Current values:
 
-- `SHOW_ROTATION_SUGGESTIONS = false` — auto-rotate button/dialog and "X/Y to rotate" in season widget
+- `SHOW_ROTATION_SUGGESTIONS = false` — auto-rotate button/dialog
 - `SHOW_ADVANCED_AREA_FIELDS = false` — Short ID and Built-in-year fields in Add Area form
 - `SHOW_CARE_LOGS = true` — care log section in permanent area detail panels
 - `SHOW_UNDERPLANTINGS = false` — underplantings list in permanent area detail panels

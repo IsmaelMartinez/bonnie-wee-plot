@@ -2,7 +2,7 @@
  * isBedLikeKind — the single area-kind → selection-category predicate.
  *
  * Grid clicks (AllotmentGrid), deep-link selection (useAllotmentAreas),
- * and both detail switchers (ItemDetailSwitcher, MobileAreaBottomSheet)
+ * and ItemDetailSwitcher
  * all route through this predicate, so its truth table is the routing
  * contract: bed-like kinds set selectedBedId, render BedDetailPanel, and
  * expose the Add Planting flow.

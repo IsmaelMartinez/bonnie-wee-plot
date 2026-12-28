@@ -1,6 +1,6 @@
 # Current Plan
 
-Last updated: 2026-12-20 (dependency and simplification uplift, WP-21)
+Last updated: 2026-12-28 (simpler to use: sections, season focus, planning next year)
 
 This file lists open, actionable work and a short record of recent changes. Older history lives in git (`git log -- docs/plans/current-plan.md`) and in the ADRs.
 
@@ -16,8 +16,8 @@ This file lists open, actionable work and a short record of recent changes. Olde
 The simplification waves continue in `docs/plans/simplification-plan.md`, whose "Resume here" section explains how to pick them up. Waves 0 and 1 are merged. Ready now:
 
 - **WP-11** (sync): a single `AllotmentProvider` owning the doc, cloud sync and `selectedYear`; a local-edit counter drives the push skip. WP-12 (adoption keeps local edits) and WP-13 (import, restore and account deletion replace instead of merging) follow in sequence.
-- **WP-14** (UI): one detail surface on mobile and tablet, which fixes the 768–1023px gap with no area detail. WP-15 and WP-17 follow it.
-- **WP-16** (page extractions; the allotment page part waits for WP-14), **WP-18** (split `task-generator.ts`), **WP-19** (one `MONTH_NAMES` source and the season helpers).
+- **WP-15** and **WP-17** (UI), now that WP-14 is done.
+- **WP-16** (page extractions; the Seeds default year, decision D6, is done), **WP-18** (split `task-generator.ts`), **WP-19** (one `MONTH_NAMES` source and the season helpers).
 - **WP-20** (tests), the remainder: shared allotment fixtures replacing the local factories, direct tests for `useDataTransfer`, `useAllotmentPlantings`, `useAllotmentVarieties` and the proxy, deciding on the skipped `tests/ai-advisor.spec.ts`, and rechecking coverage thresholds.
 - **WP-22** (security): confirm production uses a Clerk production key and align the CSP; drop `unsafe-eval` in production; Sentry `instrumentation-client.ts` and `onRequestError`; an `allotment_history` retention job.
 
@@ -35,6 +35,14 @@ Small follow-ups with no work package yet:
 
 - Compost widget v2: name the pile that needs turning and add one-tap "turned" and "harvested" actions on the Today card; later, an expected-ready date per pile.
 - pgvector semantic search over plantings and notes, once the Gemini path has real usage.
+
+## Recently done (2026-12-28, simpler to use)
+
+- Adding a year failed silently on any plot with arranged beds, because `createSeason` reused a live `gridPosition` object. Fixed, and "Plan next year" is always visible.
+- Today, This Month and Log stay on today's year while next year is being planned. Log entries go into the season their date falls in.
+- Ten navigation entries became four sections. Today leads with three next steps for the season.
+- WP-14: one detail panel on every screen size, and empty beds can be filled in one tap.
+- This Month and Seeds trimmed; an empty seed year can start from the year before.
 
 ## Recently done (2026-12-20 uplift)
 
