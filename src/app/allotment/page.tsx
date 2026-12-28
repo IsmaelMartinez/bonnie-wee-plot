@@ -1,35 +1,30 @@
 'use client'
 
-import { useState, useMemo, useCallback, useEffect, Suspense } from 'react'
-import Link from 'next/link'
+import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
-  Map,
   AlertTriangle,
   Leaf,
   Loader2,
-  TreeDeciduous,
+  Plus,
   Sprout
 } from 'lucide-react'
-import { getVegetableName } from '@/lib/vegetable-database'
-import { getNextRotationGroup, ROTATION_GROUP_DISPLAY, getVegetablesForRotationGroup } from '@/lib/rotation'
+import { getNextRotationGroup, getVegetablesForRotationGroup } from '@/lib/rotation'
 import { RotationGroup } from '@/types/garden-planner'
 import { NewPlanting, AreaSeason, GridPosition } from '@/types/unified-allotment'
 import { useAllotment } from '@/hooks/useAllotment'
 import { useBedDeepLink } from '@/hooks/allotment/useBedDeepLink'
-import { ArrowRight } from 'lucide-react'
 import { SHOW_ROTATION_SUGGESTIONS } from '@/config/release-visibility'
 import AllotmentGrid from '@/components/allotment/AllotmentGrid'
 import Dialog, { ConfirmDialog } from '@/components/ui/Dialog'
 import YearPicker from '@/components/allotment/YearPicker'
-import SeasonStatusWidget from '@/components/allotment/SeasonStatusWidget'
+import EmptyBedsCard from '@/components/allotment/EmptyBedsCard'
+import AutoRotateDialog from '@/components/allotment/AutoRotateDialog'
+import { getPlanningGaps } from '@/lib/planning-gaps'
 import LastSeasonPanel from '@/components/allotment/LastSeasonPanel'
 import AddPlantingForm from '@/components/allotment/AddPlantingForm'
 import AddAreaForm from '@/components/allotment/AddAreaForm'
-import EditAreaForm from '@/components/allotment/EditAreaForm'
 import ItemDetailSwitcher from '@/components/allotment/details/ItemDetailSwitcher'
-import MobileAreaBottomSheet from '@/components/allotment/MobileAreaBottomSheet'
-import MobileFloatingActions from '@/components/allotment/MobileFloatingActions'
 import PageTour from '@/components/onboarding/PageTour'
 
 // Helper to get previous year's rotation group for an area
@@ -67,8 +62,6 @@ function AllotmentPageContent() {
     removePlanting,
     createSeason,
     deleteSeason,
-    getRotationBeds,
-    getPerennialBeds,
     clearSaveError,
     getAreaNotes,
     addAreaNote,
@@ -77,13 +70,10 @@ function AllotmentPageContent() {
     updateRotationGroup,
     // v10 Area getters
     getArea,
-    getAreasByKind,
     getAllAreas,
     addArea,
     updateArea,
     archiveArea,
-    // Variety operations
-    getVarietiesForYear,
     // v14 per-year position updates
     updateAreaSeasonPosition,
     // Care log / harvest operations (for permanent panels)
@@ -105,34 +95,45 @@ function AllotmentPageContent() {
     setAddDialogPrefilledPlantId(undefined)
   }, [])
   const [showAddAreaDialog, setShowAddAreaDialog] = useState(false)
-  const [showEditAreaDialog, setShowEditAreaDialog] = useState(false)
   const [yearToDelete, setYearToDelete] = useState<number | null>(null)
   const [showAutoRotateDialog, setShowAutoRotateDialog] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
-  const [showMobileSheet, setShowMobileSheet] = useState(false)
+  const [isCompact, setIsCompact] = useState(false)
+  const [showSheet, setShowSheet] = useState(false)
 
-  // Detect mobile viewport
+  // Below Tailwind's `lg` there is no room beside the plot, so item details
+  // open in a sheet instead of the sidebar.
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
-    }
-    checkMobile()
-    window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
+    const check = () => setIsCompact(window.innerWidth < 1024)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
   }, [])
 
   // Handle query parameters for deep linking from other pages — fires once
   // per query value so later resizes/mutations don't clobber the selection.
-  const openMobileSheet = useCallback(() => setShowMobileSheet(true), [])
+  const openMobileSheet = useCallback(() => setShowSheet(true), [])
   useBedDeepLink({
     bedIdFromQuery,
     isLoading,
-    isMobile,
+    isMobile: isCompact,
     selectItem,
     onMobileArrival: openMobileSheet,
   })
 
   const currentYear = new Date().getFullYear()
+
+  // ?year= opens a season, starting next year's if it is not there yet.
+  const yearFromQuery = Number(searchParams.get('year'))
+  const handledYearRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (isLoading || !yearFromQuery || handledYearRef.current === yearFromQuery) return
+    handledYearRef.current = yearFromQuery
+    if (getYears().includes(yearFromQuery)) {
+      selectYear(yearFromQuery)
+    } else if (yearFromQuery === new Date().getFullYear() + 1) {
+      createSeason(yearFromQuery)
+    }
+  }, [yearFromQuery, isLoading, getYears, selectYear, createSeason])
 
   const selectedPlantings = selectedBedId ? getPlantings(selectedBedId) : []
 
@@ -140,12 +141,14 @@ function AllotmentPageContent() {
   // when the underlying data changes (same pattern as useTodayData).
   const allAreas = useMemo(() => getAllAreas(), [getAllAreas])
 
-  // Quick stats for empty state
-  const quickStats = useMemo(() => ({
-    rotationBeds: getRotationBeds().length,
-    perennialBeds: getPerennialBeds().length,
-    permanentPlantings: getAreasByKind('tree').length + getAreasByKind('berry').length,
-  }), [getRotationBeds, getPerennialBeds, getAreasByKind])
+  // Beds still to fill. Not shown for past years, nor once this year's
+  // planting season is over (from September the focus is next year).
+  const showGaps = selectedYear > currentYear ||
+    (selectedYear === currentYear && new Date().getMonth() < 8)
+  const gaps = useMemo(
+    () => (data ? getPlanningGaps(data, selectedYear) : null),
+    [data, selectedYear]
+  )
 
   // Helper to get previous year rotation for current area
   const getPreviousRotation = useCallback((areaId: string): RotationGroup | null => {
@@ -160,15 +163,10 @@ function AllotmentPageContent() {
   // Handle item selection - on mobile, also open the bottom sheet
   const handleItemSelect = useCallback((ref: { type: 'area' | 'bed' | 'permanent' | 'infrastructure'; id: string } | null) => {
     selectItem(ref)
-    if (ref && isMobile) {
-      setShowMobileSheet(true)
+    if (ref && isCompact) {
+      setShowSheet(true)
     }
-  }, [selectItem, isMobile])
-
-  // Close mobile sheet and clear selection
-  const handleCloseMobileSheet = useCallback(() => {
-    setShowMobileSheet(false)
-  }, [])
+  }, [selectItem, isCompact])
 
   // Memoize auto-rotate info to avoid duplicate calculations (must be before early returns)
   const autoRotateInfo = useMemo(() => {
@@ -238,40 +236,43 @@ function AllotmentPageContent() {
     setShowAutoRotateDialog(false)
   }
 
+  const selectedArea = selectedItemRef ? getArea(selectedItemRef.id) : undefined
+
+  const details = (
+    <ItemDetailSwitcher
+      selectedItemRef={selectedItemRef}
+      getArea={getArea}
+      getAreaSeason={getAreaSeason}
+      getPlantings={getPlantings}
+      getAreaNotes={getAreaNotes}
+      getPreviousYearRotation={getPreviousRotation}
+      getCareLogs={getCareLogs}
+      getHarvestTotal={getHarvestTotal}
+      selectedYear={selectedYear}
+      varieties={data?.varieties || []}
+      onAddPlanting={openAddDialog}
+      onAddPlantingToArea={addPlanting}
+      onDeletePlanting={handleDeletePlanting}
+      onRemovePlantingFromArea={removePlanting}
+      onUpdatePlanting={(plantingId, updates) => selectedBedId && updatePlanting(selectedBedId, plantingId, updates)}
+      onAddNote={(note) => selectedBedId && addAreaNote(selectedBedId, note)}
+      onUpdateNote={(noteId, updates) => selectedBedId && updateAreaNote(selectedBedId, noteId, updates)}
+      onRemoveNote={(noteId) => selectedBedId && removeAreaNote(selectedBedId, noteId)}
+      onUpdateRotation={(group) => selectedBedId && updateRotationGroup(selectedBedId, group)}
+      onAutoRotate={() => setShowAutoRotateDialog(true)}
+      onArchiveArea={handleArchiveArea}
+      onUpdateArea={updateArea}
+      onAddCareLog={addCareLog}
+      onRemoveCareLog={removeCareLog}
+      onLogHarvest={logHarvest}
+    />
+  )
+
   return (
     <div className="min-h-screen bg-zen-stone-50 zen-texture">
-      {/* Header */}
-      <header className="bg-white border-b border-zen-stone-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 py-3">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Map className="w-7 h-7 text-zen-moss-600 flex-shrink-0" />
-              <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-display text-zen-ink-800 truncate">
-                  Plot Layout
-                </h1>
-                <p className="text-xs text-zen-stone-500 truncate">{data?.meta.location || 'Edinburgh, Scotland'}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0 w-full sm:w-auto overflow-x-auto">
-              <Link
-                href="/seeds"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-zen-ink-600 hover:bg-zen-stone-100 rounded-zen transition whitespace-nowrap"
-              >
-                <Sprout className="w-4 h-4" />
-                <span className="hidden sm:inline">Seeds</span>
-              </Link>
-              <Link
-                href="/this-month"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-zen-ink-600 hover:bg-zen-stone-100 rounded-zen transition whitespace-nowrap"
-              >
-                <TreeDeciduous className="w-4 h-4" />
-                <span className="hidden sm:inline">Care</span>
-              </Link>
-              <PageTour tourId="allotment" />
-            </div>
-          </div>
-        </div>
+      <header className="max-w-6xl mx-auto px-4 pt-6 flex items-center justify-between gap-3">
+        <h1 className="text-2xl text-zen-ink-900">Plot Layout</h1>
+        <PageTour tourId="allotment" />
       </header>
 
       {/* Save Error Alert */}
@@ -317,14 +318,20 @@ function AllotmentPageContent() {
         )}
       </div>
 
-      {/* Season Status Widget */}
-      <div className="max-w-6xl mx-auto px-4 py-2" data-tour="season-status">
-        <SeasonStatusWidget
-          bedsNeedingRotation={getRotationBeds().filter(b => getPlantings(b.id).length === 0).length}
-          totalRotationBeds={getRotationBeds().length}
-          varietiesCount={getVarietiesForYear(selectedYear - 1).length}
-        />
-      </div>
+      {showGaps && gaps && gaps.emptyBeds.length > 0 && (
+        <div className="max-w-6xl mx-auto px-4 py-2" data-tour="empty-beds">
+          <EmptyBedsCard
+            key={selectedYear}
+            gaps={gaps}
+            year={selectedYear}
+            onAdd={(areaId, planting) => addPlanting(areaId, { ...planting, status: 'planned' })}
+            onChoose={(areaId) => {
+              selectItem({ type: 'bed', id: areaId })
+              openAddDialog()
+            }}
+          />
+        </div>
+      )}
 
       {/* Last-season plan feedback (Season Observer Phase 3) — only when
           planning the current/next year with a previous season on record.
@@ -352,80 +359,71 @@ function AllotmentPageContent() {
                 <span className="truncate">Plot Overview - {selectedYear}</span>
               </h2>
 
-              {/* Spatial Grid Layout — the grid manages its own horizontal
-                  scroll so the layout stays legible on mobile. */}
+              {allAreas.length === 0 ? (
+                <div className="text-center py-10">
+                  <Sprout className="w-10 h-10 text-zen-moss-400 mx-auto mb-3" aria-hidden="true" />
+                  <p className="text-zen-ink-700 mb-1">Start with one bed.</p>
+                  <p className="text-sm text-zen-stone-500 mb-4">You can move it and add more later.</p>
+                  <button onClick={() => setShowAddAreaDialog(true)} className="zen-btn-primary">
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    Add your first bed
+                  </button>
+                </div>
+              ) : (
+              /* The grid manages its own horizontal scroll so the layout
+                 stays legible on mobile. */
               <AllotmentGrid
                 onItemSelect={handleItemSelect}
                 selectedItemRef={selectedItemRef}
                 getPlantingsForBed={getPlantings}
-                areas={getAllAreas()}
+                areas={allAreas}
                 areaSeasons={currentSeason?.areas}
                 selectedYear={selectedYear}
                 onPositionChange={handlePositionChange}
                 onAddArea={() => setShowAddAreaDialog(true)}
               />
+              )}
             </div>
           </div>
 
-          {/* Sidebar - Item Details (hidden on mobile) */}
+          {/* Item details beside the plot; a sheet on narrower screens */}
           <div className="hidden lg:block lg:col-span-1 w-full" data-tour="item-detail">
-            <ItemDetailSwitcher
-              selectedItemRef={selectedItemRef}
-              getArea={getArea}
-              getAreaSeason={getAreaSeason}
-              getPlantings={getPlantings}
-              getAreaNotes={getAreaNotes}
-              getPreviousYearRotation={getPreviousRotation}
-              getCareLogs={getCareLogs}
-              getHarvestTotal={getHarvestTotal}
-              selectedYear={selectedYear}
-              varieties={data?.varieties || []}
-              onAddPlanting={openAddDialog}
-              onAddPlantingToArea={addPlanting}
-              onDeletePlanting={handleDeletePlanting}
-              onRemovePlantingFromArea={removePlanting}
-              onUpdatePlanting={(plantingId, updates) => selectedBedId && updatePlanting(selectedBedId, plantingId, updates)}
-              onAddNote={(note) => selectedBedId && addAreaNote(selectedBedId, note)}
-              onUpdateNote={(noteId, updates) => selectedBedId && updateAreaNote(selectedBedId, noteId, updates)}
-              onRemoveNote={(noteId) => selectedBedId && removeAreaNote(selectedBedId, noteId)}
-              onUpdateRotation={(group) => selectedBedId && updateRotationGroup(selectedBedId, group)}
-              onAutoRotate={() => setShowAutoRotateDialog(true)}
-              onArchiveArea={handleArchiveArea}
-              onUpdateArea={updateArea}
-              onAddCareLog={addCareLog}
-              onRemoveCareLog={removeCareLog}
-              onLogHarvest={logHarvest}
-              quickStats={quickStats}
-            />
+            {!isCompact && details}
           </div>
         </div>
       </div>
 
+      {/* Item details on phones and tablets. First in the DOM of the dialogs
+          here, so the ones it opens stack above it. */}
+      <Dialog
+        isOpen={isCompact && showSheet && !!selectedArea}
+        onClose={() => setShowSheet(false)}
+        title={selectedArea ? `${selectedArea.name} in ${selectedYear}` : ''}
+        maxWidth="lg"
+        variant="bottom-sheet"
+      >
+        {details}
+      </Dialog>
+
       {/* Add Planting Dialog - Accessible */}
-      {(() => {
-        const selectedArea = selectedBedId ? getArea(selectedBedId) : null
-        return (
-          <Dialog
-            isOpen={showAddDialog}
-            onClose={closeAddDialog}
-            title="Add Planting"
-            description="Add a new planting to this bed for the current season."
-          >
-            <AddPlantingForm
-              onSubmit={(planting) => {
-                handleAddPlanting(planting)
-              }}
-              onCancel={closeAddDialog}
-              existingPlantings={selectedPlantings}
-              selectedYear={selectedYear}
-              varieties={data?.varieties || []}
-              initialCategoryFilter={selectedArea?.kind === 'berry' ? 'berries' : 'all'}
-              initialPlantId={addDialogPrefilledPlantId}
-              areaId={selectedBedId ?? undefined}
-            />
-          </Dialog>
-        )
-      })()}
+      <Dialog
+        isOpen={showAddDialog}
+        onClose={closeAddDialog}
+        title="Add Planting"
+        description="Add a new planting to this bed for the current season."
+      >
+        <AddPlantingForm
+          onSubmit={(planting) => {
+            handleAddPlanting(planting)
+          }}
+          onCancel={closeAddDialog}
+          existingPlantings={selectedPlantings}
+          selectedYear={selectedYear}
+          varieties={data?.varieties || []}
+          initialPlantId={addDialogPrefilledPlantId}
+          areaId={selectedBedId ?? undefined}
+        />
+      </Dialog>
 
       {/* Add Area Dialog */}
       <Dialog
@@ -441,7 +439,7 @@ function AllotmentPageContent() {
             setShowAddAreaDialog(false)
           }}
           onCancel={() => setShowAddAreaDialog(false)}
-          existingAreas={getAllAreas()}
+          existingAreas={allAreas}
         />
       </Dialog>
 
@@ -462,155 +460,16 @@ function AllotmentPageContent() {
         variant="danger"
       />
 
-      {/* Mobile Floating Actions */}
-      {isMobile && (
-        <MobileFloatingActions
-          onAddArea={() => setShowAddAreaDialog(true)}
-          onAddPlanting={selectedBedId ? () => openAddDialog() : undefined}
-          hasSelectedArea={!!selectedBedId}
-        />
-      )}
-
-      {/* Mobile Area Bottom Sheet */}
-      {isMobile && showMobileSheet && selectedItemRef && (
-        <MobileAreaBottomSheet
-          selectedItemRef={selectedItemRef}
-          getArea={getArea}
-          getAreaSeason={getAreaSeason}
-          getPlantings={getPlantings}
-          getAreaNotes={getAreaNotes}
-          getPreviousYearRotation={getPreviousRotation}
+      {SHOW_ROTATION_SUGGESTIONS && autoRotateInfo && selectedArea && (
+        <AutoRotateDialog
+          isOpen={showAutoRotateDialog}
+          onClose={() => setShowAutoRotateDialog(false)}
+          areaName={selectedArea.name}
           selectedYear={selectedYear}
-          varieties={data?.varieties || []}
-          onAddPlanting={openAddDialog}
-          onDeletePlanting={handleDeletePlanting}
-          onUpdatePlanting={(plantingId, updates) => selectedBedId && updatePlanting(selectedBedId, plantingId, updates)}
-          onAddNote={(note) => selectedBedId && addAreaNote(selectedBedId, note)}
-          onUpdateNote={(noteId, updates) => selectedBedId && updateAreaNote(selectedBedId, noteId, updates)}
-          onRemoveNote={(noteId) => selectedBedId && removeAreaNote(selectedBedId, noteId)}
-          onUpdateRotation={(group) => selectedBedId && updateRotationGroup(selectedBedId, group)}
-          onAutoRotate={() => setShowAutoRotateDialog(true)}
-          onEditArea={() => setShowEditAreaDialog(true)}
-          onArchiveArea={handleArchiveArea}
-          onClose={handleCloseMobileSheet}
+          info={autoRotateInfo}
+          onRotate={handleAutoRotate}
         />
       )}
-
-      {/* Edit Area Dialog (for mobile) */}
-      {selectedBedId && (() => {
-        const areaToEdit = getArea(selectedBedId)
-        if (!areaToEdit) return null
-        return (
-          <Dialog
-            isOpen={showEditAreaDialog}
-            onClose={() => setShowEditAreaDialog(false)}
-            title="Edit Area"
-            description="Update the details for this area."
-            maxWidth="lg"
-          >
-            <EditAreaForm
-              area={areaToEdit}
-              onSubmit={(areaId, updates) => {
-                updateArea(areaId, updates)
-                setShowEditAreaDialog(false)
-              }}
-              onCancel={() => setShowEditAreaDialog(false)}
-            />
-          </Dialog>
-        )
-      })()}
-
-      {/* Auto-rotate Dialog */}
-      {SHOW_ROTATION_SUGGESTIONS && autoRotateInfo && selectedBedId && (() => {
-        const areaData = getArea(selectedBedId)
-        if (!areaData) return null
-
-        const previousDisplay = ROTATION_GROUP_DISPLAY[autoRotateInfo.previousGroup]
-        const suggestedDisplay = ROTATION_GROUP_DISPLAY[autoRotateInfo.suggestedGroup]
-        const suggestedVegNames = autoRotateInfo.suggestedVegetables
-          .slice(0, 3)
-          .map(id => getVegetableName(id))
-          .filter(Boolean)
-
-        return (
-          <Dialog
-            isOpen={showAutoRotateDialog}
-            onClose={() => setShowAutoRotateDialog(false)}
-            title="Auto-rotate Bed for Soil Health"
-            description={`Rotate ${areaData.name} to maintain healthy soil and prevent disease buildup.`}
-          >
-            <div className="space-y-4">
-              {/* Rotation Flow */}
-              <div className="bg-zen-moss-50 border border-zen-moss-200 rounded-zen p-4">
-                <div className="flex items-center justify-center gap-4">
-                  <div className="text-center">
-                    <div className="text-2xl mb-1">{previousDisplay?.emoji}</div>
-                    <div className="text-sm font-medium text-zen-ink-700">{previousDisplay?.name}</div>
-                    <div className="text-xs text-zen-stone-500">{autoRotateInfo.previousYear}</div>
-                  </div>
-                  <ArrowRight className="w-6 h-6 text-zen-moss-600" />
-                  <div className="text-center">
-                    <div className="text-2xl mb-1">{suggestedDisplay?.emoji}</div>
-                    <div className="text-sm font-medium text-zen-moss-700">{suggestedDisplay?.name}</div>
-                    <div className="text-xs text-zen-moss-600">{selectedYear}</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Why this matters */}
-              <div className="text-sm text-zen-stone-600">
-                <p className="font-medium text-zen-ink-700 mb-1">Why rotate?</p>
-                <p>
-                  Crop rotation prevents soil nutrient depletion and reduces pest and disease buildup.
-                  Each plant family uses different nutrients and attracts different pests.
-                </p>
-              </div>
-
-              {/* Suggested vegetables preview */}
-              {suggestedVegNames.length > 0 && (
-                <div>
-                  <p className="text-sm font-medium text-zen-ink-700 mb-2">
-                    Suggested {suggestedDisplay?.name.toLowerCase()} to plant:
-                  </p>
-                  <div className="bg-zen-stone-50 rounded-zen p-3 space-y-1">
-                    {suggestedVegNames.map((name, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-sm text-zen-ink-700">
-                        <span className="text-zen-stone-400">•</span>
-                        <span>{name}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-xs text-zen-stone-500 mt-2">
-                    You can add these automatically or choose your own later.
-                  </p>
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex flex-col gap-2 pt-2">
-                <button
-                  onClick={() => handleAutoRotate(true)}
-                  className="zen-btn-primary w-full"
-                >
-                  Rotate & Add Suggested Plants
-                </button>
-                <button
-                  onClick={() => handleAutoRotate(false)}
-                  className="zen-btn-secondary w-full"
-                >
-                  Just Rotate (I&apos;ll add plants myself)
-                </button>
-                <button
-                  onClick={() => setShowAutoRotateDialog(false)}
-                  className="w-full px-4 py-2 text-zen-stone-600 hover:text-zen-ink-800 transition text-sm"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </Dialog>
-        )
-      })()}
     </div>
   )
 }

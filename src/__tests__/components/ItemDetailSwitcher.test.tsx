@@ -64,7 +64,6 @@ function renderSwitcher(selectedId: string | null) {
       onAddCareLog={vi.fn()}
       onRemoveCareLog={vi.fn()}
       onLogHarvest={vi.fn()}
-      quickStats={{ rotationBeds: 1, perennialBeds: 0, permanentPlantings: 1 }}
     />
   )
 }

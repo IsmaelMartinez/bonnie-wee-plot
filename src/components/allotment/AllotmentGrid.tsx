@@ -373,40 +373,32 @@ export default function AllotmentGrid({ onItemSelect, selectedItemRef, getPlanti
     <div className="space-y-4">
       {/* Controls */}
       <div className="flex items-center gap-2" role="toolbar" aria-label="Grid controls">
-        {isEditing ? (
-          <>
-            {onAddArea && (
-              <button
-                onClick={onAddArea}
-                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-zen-moss-100 text-zen-moss-700 hover:bg-zen-moss-200 transition min-h-[44px]"
-                title="Add a new area to your allotment"
-                data-tour="add-area-btn"
-              >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Add Area</span>
-                <span className="sm:hidden">Add</span>
-              </button>
-            )}
-            <button
-              onClick={() => setIsEditing(false)}
-              aria-label="Lock layout"
-              className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-zen-bamboo-500 text-white hover:bg-zen-bamboo-600 transition min-h-[44px] ml-auto"
-            >
-              <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-              <span>Lock</span>
-            </button>
-          </>
-        ) : (
+        {onAddArea && (
           <button
-            onClick={() => setIsEditing(true)}
-            aria-label="Unlock to edit layout"
-            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition min-h-[44px]"
+            onClick={onAddArea}
+            className="flex items-center gap-1.5 px-3 rounded-lg text-sm font-medium bg-zen-moss-100 text-zen-moss-700 hover:bg-zen-moss-200 transition min-h-[44px]"
+            data-tour="add-area-btn"
           >
-            <Unlock className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Unlock to edit</span>
-            <span className="sm:hidden">Unlock</span>
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Add Area
           </button>
         )}
+        <button
+          onClick={() => setIsEditing(!isEditing)}
+          aria-label={isEditing ? 'Lock layout' : 'Unlock to edit layout'}
+          className={`flex items-center gap-1.5 px-3 rounded-lg text-sm font-medium transition min-h-[44px] ml-auto ${
+            isEditing
+              ? 'bg-zen-bamboo-500 text-white hover:bg-zen-bamboo-600'
+              : 'text-zen-ink-600 hover:bg-zen-stone-100'
+          }`}
+        >
+          {isEditing ? (
+            <Lock className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Unlock className="w-4 h-4" aria-hidden="true" />
+          )}
+          {isEditing ? 'Lock' : 'Unlock to edit'}
+        </button>
       </div>
 
       {/* Edit-mode hint — how to move items (touch-friendly) */}
